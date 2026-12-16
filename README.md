@@ -1,5 +1,10 @@
 # Dell G 系列控制台 v3.6.19
 
+[![最新版本](https://img.shields.io/github/v/release/skt1-zed/DellG15Console?label=最新版本&color=3B9EFF)](https://github.com/skt1-zed/DellG15Console/releases/latest)
+[![发布站点](https://img.shields.io/badge/发布站点-在线-3B9EFF)](https://skt1-zed.github.io/DellG15Console/)
+
+[⬇ **下载最新版本**](https://github.com/skt1-zed/DellG15Console/releases/latest) ｜ [🌐 **在线发布站**](https://skt1-zed.github.io/DellG15Console/)
+
 戴尔 G 系列游戏本（G3 / G5 / G7 / G15 / G16 等）的本地控制台（Windows 桌面应用）。启动自动识别机型，实时显示 CPU / GPU 温度、功耗、
 占用率与风扇转速，并通过戴尔官方的 BIOS 属性接口**真实切换**散热策略、显卡输出模式、充电策略、
 键盘背光与设备开关。
