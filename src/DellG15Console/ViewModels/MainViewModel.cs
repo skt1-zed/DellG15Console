@@ -192,20 +192,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _bios,
             "键盘背光",
             "BIOS 属性 KeyboardIllumination：开机阶段的背光亮度",
-            "这项控制 BIOS/预启动阶段的背光档位；进系统后若键盘快捷键或厂商软件接管，以那边为准。",
+            "亮度需处于微亮/明亮，超时熄灭后才会随按键重新点亮；关闭档会永久熄灭背光，按键也不会重新点亮。",
             new[] { "KeyboardIllumination", "KeyboardBacklight", "KbdIllumination", "KeyboardLightingLevel" },
             new (string, string, string)[]
             {
-                ("Disabled", "关闭", "完全熄灭"),
-                ("Dim", "微亮", "低亮度"),
-                ("Bright", "明亮", "最高亮度")
+                ("Disabled", "关闭", "永久熄灭，按键不点亮"),
+                ("Dim", "微亮", "按键时低亮度点亮"),
+                ("Bright", "明亮", "按键时满亮度点亮")
             });
 
         TimeoutAc = new BiosControlViewModel(
             _bios,
             "插电时背光超时",
             "BIOS 属性 KbdBacklightTimeoutAc",
-            "无操作多久后自动熄灭背光。",
+            "无操作多久后自动熄灭背光；亮度处于微亮/明亮时，熄灭后才会随按键重新点亮。",
             new[] { "KbdBacklightTimeoutAc" },
             TimeoutOptions());
 
@@ -213,7 +213,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _bios,
             "用电池时背光超时",
             "BIOS 属性 KbdBacklightTimeoutBatt",
-            "电池模式下可以设得更短，省电。",
+            "电池模式可设得更短省电；关闭档下熄灭后不会随按键自动唤醒。",
             new[] { "KbdBacklightTimeoutBatt" },
             TimeoutOptions());
 

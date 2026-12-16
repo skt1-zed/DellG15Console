@@ -67,6 +67,7 @@
                     </ItemsControl>
 
                     <TextBlock Text="{Binding Keyboard.StatusText}" Style="{StaticResource StatusText}" Margin="0,12,0,0" />
+                    <TextBlock Text="{Binding Keyboard.Note}" Style="{StaticResource Dim}" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>
 
@@ -272,6 +273,7 @@
                         </ItemsControl>
 
                         <TextBlock Text="{Binding TimeoutAc.StatusText}" Style="{StaticResource StatusText}" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding TimeoutAc.Note}" Style="{StaticResource Dim}" Margin="0,8,0,0" />
                     </StackPanel>
                 </Border>
 
@@ -294,6 +296,7 @@
                         </ItemsControl>
 
                         <TextBlock Text="{Binding TimeoutBatt.StatusText}" Style="{StaticResource StatusText}" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding TimeoutBatt.Note}" Style="{StaticResource Dim}" Margin="0,8,0,0" />
                     </StackPanel>
                 </Border>
             </Grid>
