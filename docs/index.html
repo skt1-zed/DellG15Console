@@ -104,17 +104,6 @@
   .note-item{display:flex;gap:10px;font-size:13.5px;color:var(--text)}
   .note-item::before{content:"";flex:0 0 6px;height:6px;border-radius:50%;background:var(--good);margin-top:9px}
 
-  /* ===== 更新日志 ===== */
-  .timeline{position:relative;display:flex;flex-direction:column;gap:0}
-  .timeline::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:1px;background:var(--line)}
-  .release{position:relative;padding:0 0 22px 30px}
-  .release::before{content:"";position:absolute;left:2px;top:6px;width:11px;height:11px;border-radius:50%;background:var(--card);border:2px solid var(--accent)}
-  .release.latest::before{background:var(--accent)}
-  .release .r-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-  .release .r-ver{font-weight:700;font-size:15px}
-  .release .r-date{font-size:12px;color:var(--dim)}
-  .release .r-note{margin-top:6px;color:var(--sub);font-size:13.5px}
-
   footer{
     padding:30px 0 40px;color:var(--dim);font-size:12.5px;text-align:center;margin-top:20px;
     background:rgba(15,18,22,.6);
@@ -141,7 +130,6 @@
       <a href="#compare">对比</a>
       <a href="#download">下载</a>
       <a href="#info">版本信息</a>
-      <a href="#changelog">更新日志</a>
     </nav>
     <span class="ver-badge" id="navBadge">—</span>
   </div>
@@ -232,12 +220,6 @@
     </div>
   </section>
 
-  <!-- ===== 更新日志 ===== -->
-  <section id="changelog">
-    <div class="sec-title">更新日志 <span>新到旧</span></div>
-    <div class="timeline" id="timeline"></div>
-  </section>
-
 </main>
 
 <footer class="wrap">
@@ -264,27 +246,7 @@ const FALLBACK = {
     exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.16/DellG15Console.exe", size: 67347177, sha256: "236971bd0c1dae0eeb2432178087418d078b2fbd07ee3e609ca0b7788f1aca33" },
     zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.16/DellG15Console-win-x64.zip", size: 61857243, sha256: "898956fcda83da75da9845476e7d9b0f63e173f80e603daa44883fb502966e6b" },
     manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.16/update-manifest.json" }
-  },
-  releases: [
-    { v: "3.6.16", note: "灯效速度坏配置兜底防显示 NaN%；状态栏底色收敛到主题资源、配色口径统一；自检程序补平台守卫。" },
-    { v: "3.6.15", note: "充电区间固件边界倒序兜底防取值异常；AWCC 风扇 / 散热设备句柄退出时释放，避免常驻残留。" },
-    { v: "3.6.14", note: "修复设置页「复制诊断信息 / 重新检测硬件 / 导出诊断包」三个按钮命令未接线、点击无反应。" },
-    { v: "3.6.13", note: "源码稳定性排查：WMI 对象句柄释放、更新清单地址修正、进程输出异步读取、配置空值与速度范围兜底。" },
-    { v: "3.6.12", note: "修正机型识别口径：移除不存在的 G17 / G18 代号，G 系列识别为 G3 / G5 / G7 / G15 / G16。" },
-    { v: "3.6.11", note: "G 系列机型识别拓宽、画像分级与尺寸代际补全、跨机型 BIOS 属性别名扩充、界面文案改为 G 系列口径。" },
-    { v: "3.6.10", note: "内嵌底色收敛到主题资源、诊断包补窗口几何与高温阈值、命令层异常补记错误日志、真机调试残留归档。" },
-    { v: "3.6.9",  note: "高温视觉告警、托盘悬浮摘要与菜单状态、诊断包补偏好与能力快照、后台静默失败补记日志、窗口尺寸 / 位置记忆、版本说明归档。" },
-    { v: "3.6.8",  note: "日志轮转截断、传感器断流兜底、机型兼容标注、更新失败分类提示。" },
-    { v: "3.6.7",  note: "偏好记忆、更新链路兜底、灯光自定义取色、诊断包加固。" },
-    { v: "3.6.6",  note: "侧栏状态行可见性加固、托盘恢复窗口校正。" },
-    { v: "3.6.5",  note: "左下角状态文字颜色 / 字号统一。" },
-    { v: "3.6.4",  note: "版本号文字提亮一档。" },
-    { v: "3.6.3",  note: "版本号文字配色与界面统一。" },
-    { v: "3.6.2",  note: "托盘右键菜单深色主题配色统一。" },
-    { v: "3.6.1",  note: "配置空值兜底等稳定性修复。" },
-    { v: "3.6.0",  note: "灯光方案保存 / 载入、诊断一键打包、更新后自动跟随清单地址。" },
-    { v: "3.5.0",  note: "卸载清理卡与独立脚本、崩溃 / 退出时收托盘并恢复散热默认。" }
-  ]
+  }
 };
 
 let state = JSON.parse(JSON.stringify(FALLBACK));
@@ -404,12 +366,6 @@ function render(){
   document.getElementById("infoNotes").innerHTML =
     (c.notes || []).map(n => `<div class="note-item"><span>${esc(n)}</span></div>`).join("") ||
     `<div class="note-item"><span>暂无更新说明。</span></div>`;
-
-  document.getElementById("timeline").innerHTML = state.releases.map((r,i) =>
-    `<div class="release ${i===0 ? "latest" : ""}">
-      <div class="r-head"><span class="r-ver">v${esc(r.v)}</span>${i===0 ? `<span class="r-date">最新</span>` : ""}</div>
-      <div class="r-note">${esc(r.note)}</div>
-    </div>`).join("");
 }
 
 /* ===== 拉取 GitHub 最新 Release ===== */
