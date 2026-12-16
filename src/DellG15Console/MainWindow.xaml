@@ -65,7 +65,7 @@
                     </StackPanel>
                     <TextBlock Text="{Binding CapabilityText}" FontSize="10" TextWrapping="Wrap"
                                Foreground="{StaticResource SubTextBrush}" />
-                    <TextBlock Text="v3.6.16 · 本地运行 · 仅更新时联网" FontSize="10" Margin="0,4,0,0"
+                    <TextBlock Text="{Binding AppVersionText}" FontSize="10" Margin="0,4,0,0"
                                Foreground="{StaticResource SubTextBrush}" />
                 </StackPanel>
 

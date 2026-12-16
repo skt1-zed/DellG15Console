@@ -14,9 +14,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>3.6.18</Version>
-    <FileVersion>3.6.18.0</FileVersion>
-    <AssemblyVersion>3.6.18.0</AssemblyVersion>
+    <Version>3.6.19</Version>
+    <FileVersion>3.6.19.0</FileVersion>
+    <AssemblyVersion>3.6.19.0</AssemblyVersion>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <Product>Dell G 系列控制台</Product>

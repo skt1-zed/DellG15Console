@@ -405,6 +405,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public string ServiceTagText => string.IsNullOrWhiteSpace(Device.ServiceTag) ? "" : "SN " + Device.ServiceTag;
 
+    // 版本号跟随程序集，避免界面再硬编码旧版本号
+    public string AppVersionText => $"v{UpdateService.CurrentVersion} · 本地运行 · 仅更新时联网";
+
     public string CapabilityText => _bios.IsReady
         ? $"BIOS 控制可用 · {_bios.AttributeCount} 项属性"
         : "BIOS 控制不可用 · 仅监视";
