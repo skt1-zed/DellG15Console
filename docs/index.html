@@ -113,6 +113,12 @@
   .feat-body p{font-size:13px;color:var(--sub);line-height:1.6}
   .run-card p{font-size:13.5px;color:var(--sub);line-height:1.7}
 
+  /* ===== 运行环境 ===== */
+  .env-list{display:flex;flex-direction:column;gap:12px}
+  .env-item{display:flex;gap:14px;align-items:baseline;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 18px}
+  .env-item .k{flex:0 0 88px;font-size:13.5px;font-weight:600;color:var(--accent)}
+  .env-item .v{flex:1;font-size:13.5px;color:var(--sub);line-height:1.6}
+
   footer{
     padding:30px 0 40px;color:var(--dim);font-size:12.5px;text-align:center;margin-top:20px;
     background:rgba(15,18,22,.6);
@@ -126,6 +132,8 @@
     .compare{grid-template-columns:1fr}
     .cmp-verdict{grid-template-columns:1fr}
     .cmp-cell{border-bottom:1px solid var(--line)}
+    .env-item{flex-direction:column;gap:4px}
+    .env-item .k{flex:none}
     .hero h1{font-size:24px}
   }
 </style>
@@ -137,6 +145,7 @@
     <a class="brand" href="#top"><span class="dot"></span><span>Dell G 系列控制台 · 发布中心</span></a>
     <nav class="nav-links">
       <a href="#features">特性</a>
+      <a href="#env">环境</a>
       <a href="#compare">对比</a>
       <a href="#download">下载</a>
       <a href="#info">版本信息</a>
@@ -150,7 +159,7 @@
   <!-- ===== Hero ===== -->
   <div class="hero">
     <h1 id="heroTitle">Dell G 系列控制台</h1>
-    <p id="heroSub">本地运行的 G 系列游戏本控制台：实时监测温度 / 功耗 / 风扇，切换散热、背光与充电策略。单文件、免安装，平时不联网。</p>
+    <p id="heroSub">专为 Dell G 系列游戏本打造的轻量级、本地独立硬件控制台：实时监测温度 / 功耗 / 风扇，切换散热、背光与充电策略；单文件、免安装，平时不联网。</p>
     <div class="meta" id="heroMeta"></div>
     <div class="meta" style="margin-top:10px">
       <span class="chip">实时监测</span>
@@ -206,6 +215,16 @@
           <p>摄像头 / 麦克风 / 网卡 / 蓝牙 / 扬声器开关直达；整机、处理器、图形、内存、存储分组清单，附能力兼容探测结果。</p>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- ===== 运行环境 ===== -->
+  <section id="env">
+    <div class="sec-title">🖥️ 运行环境</div>
+    <div class="env-list">
+      <div class="env-item"><span class="k">适用机型</span><span class="v">Dell G 系列游戏本。</span></div>
+      <div class="env-item"><span class="k">系统要求</span><span class="v">Windows 10 / 11，64 位（x64）。</span></div>
+      <div class="env-item"><span class="k">部署方式</span><span class="v">单文件自包含，解压即用，目标机无需预装 .NET 运行时。</span></div>
     </div>
   </section>
 
