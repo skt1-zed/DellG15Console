@@ -104,6 +104,15 @@
   .note-item{display:flex;gap:10px;font-size:13.5px;color:var(--text)}
   .note-item::before{content:"";flex:0 0 6px;height:6px;border-radius:50%;background:var(--good);margin-top:9px}
 
+  /* ===== 核心特性 ===== */
+  .feat-list{display:flex;flex-direction:column;gap:14px}
+  .feat-item{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .feat-emoji{flex:0 0 22px;font-size:18px;line-height:1.4}
+  .feat-body{flex:1}
+  .feat-body h4{font-size:14.5px;font-weight:700;margin-bottom:3px}
+  .feat-body p{font-size:13px;color:var(--sub);line-height:1.6}
+  .run-card p{font-size:13.5px;color:var(--sub);line-height:1.7}
+
   footer{
     padding:30px 0 40px;color:var(--dim);font-size:12.5px;text-align:center;margin-top:20px;
     background:rgba(15,18,22,.6);
@@ -127,6 +136,7 @@
   <div class="wrap nav">
     <a class="brand" href="#top"><span class="dot"></span><span>Dell G 系列控制台 · 发布中心</span></a>
     <nav class="nav-links">
+      <a href="#features">特性</a>
       <a href="#compare">对比</a>
       <a href="#download">下载</a>
       <a href="#info">版本信息</a>
@@ -149,6 +159,63 @@
       <span class="chip">电池充电</span>
     </div>
   </div>
+
+  <!-- ===== 核心特性 ===== -->
+  <section id="features">
+    <div class="sec-title">✨ 核心特性</div>
+    <div class="feat-list">
+      <div class="feat-item">
+        <span class="feat-emoji">⚡</span>
+        <div class="feat-body">
+          <h4>轻量离线</h4>
+          <p>原生 WPF + .NET 8 单文件，免安装、无后台常驻服务；日常不联网、无需账号，断网也能正常管控。</p>
+        </div>
+      </div>
+      <div class="feat-item">
+        <span class="feat-emoji">🌡️</span>
+        <div class="feat-body">
+          <h4>实时监测</h4>
+          <p>CPU / GPU 温度、功耗、占用率与频率、风扇转速实时刷新，配 90 秒温度曲线；读数短时抖动沿用旧值，断线不画假水平线。</p>
+        </div>
+      </div>
+      <div class="feat-item">
+        <span class="feat-emoji">❄️</span>
+        <div class="feat-body">
+          <h4>散热与显卡</h4>
+          <p>静音 / 均衡 / 冷却 / G 模式四档散热策略，EC 直通切换风扇曲线；混合输出与独显直连模式切换，切换结果回读固件校验。</p>
+        </div>
+      </div>
+      <div class="feat-item">
+        <span class="feat-emoji">🎨</span>
+        <div class="feat-body">
+          <h4>键盘背光</h4>
+          <p>背光档位、常亮 / 彩色 / 自定义灯光方案，支持交流与电池两种背光超时，方案可保存与载入。</p>
+        </div>
+      </div>
+      <div class="feat-item">
+        <span class="feat-emoji">🔋</span>
+        <div class="feat-body">
+          <h4>电池充电</h4>
+          <p>健康度、设计 / 满充容量与循环次数一目了然，五种充电策略搭配自定义起止区间，边界倒序自动归一兜底。</p>
+        </div>
+      </div>
+      <div class="feat-item">
+        <span class="feat-emoji">🖥️</span>
+        <div class="feat-body">
+          <h4>设备与系统</h4>
+          <p>摄像头 / 麦克风 / 网卡 / 蓝牙 / 扬声器开关直达；整机、处理器、图形、内存、存储分组清单，附能力兼容探测结果。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 安装运行 ===== -->
+  <section id="run">
+    <div class="sec-title">📦 安装运行</div>
+    <div class="info-card run-card">
+      <p>下载下方 zip 压缩包并解压，右键 <code>DellG15Console.exe</code> 选择「以管理员身份运行」即可；拒绝提权时以只读模式运行，温度与功耗照常显示，写操作置灰。程序为单文件自包含，目标机无需安装 .NET 运行时。</p>
+    </div>
+  </section>
 
   <!-- ===== 对比 AWCC ===== -->
   <section id="compare">
