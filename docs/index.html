@@ -42,6 +42,12 @@
   .hero p{margin-top:10px;color:var(--sub);font-size:15px;max-width:680px}
   .hero .meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
   .chip{font-size:12.5px;color:var(--sub);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+  .hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+  .hero-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 22px;border-radius:11px;font-size:15px;font-weight:600;cursor:pointer;border:1px solid transparent;transition:.15s}
+  .hero-btn.primary{background:var(--accent);border-color:var(--accent);color:#06121F}
+  .hero-btn.primary:hover{filter:brightness(1.08)}
+  .hero-btn.secondary{background:var(--card);border-color:var(--line);color:var(--text)}
+  .hero-btn.secondary:hover{border-color:var(--accent);color:var(--accent)}
 
   section{padding:26px 0}
   .sec-title{font-size:18px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:10px}
@@ -161,6 +167,10 @@
     <h1 id="heroTitle">Dell G 系列控制台</h1>
     <p id="heroSub">专为 Dell G 系列游戏本打造的轻量级、本地独立硬件控制台：实时监测温度 / 功耗 / 风扇，切换散热、背光与充电策略；单文件、免安装，平时不联网。</p>
     <div class="meta" id="heroMeta"></div>
+    <div class="hero-actions">
+      <a class="hero-btn primary" id="heroDownload" href="#" target="_blank" rel="noopener"><span id="heroDownloadLabel">下载最新版</span></a>
+      <a class="hero-btn secondary" href="https://github.com/skt1-zed/DellG15Console/releases/latest" target="_blank" rel="noopener">查看发布说明</a>
+    </div>
     <div class="meta" style="margin-top:10px">
       <span class="chip">实时监测</span>
       <span class="chip">散热控制</span>
@@ -414,6 +424,12 @@ function render(){
     `<span class="chip">${esc(c.machine)}</span>` +
     `<span class="chip">${esc(c.stack)}</span>` +
     (c.date ? `<span class="chip">发布 ${esc(c.date)}</span>` : "");
+
+  const heroDl = document.getElementById("heroDownload");
+  const heroDlLabel = document.getElementById("heroDownloadLabel");
+  const releaseLatest = `https://github.com/${REPO.owner}/${REPO.repo}/releases/latest`;
+  heroDl.href = c.exe.url || releaseLatest;
+  heroDlLabel.textContent = c.version ? `下载最新版 v${c.version}` : "下载最新版";
 
   const cards = [
     { primary:true,  head:"主程序 exe",      desc:"单文件自包含，下载后直接运行。", f:c.exe,   label:"下载 exe" },
