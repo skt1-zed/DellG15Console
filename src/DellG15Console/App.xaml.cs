@@ -139,12 +139,6 @@ public partial class App : Application
     {
         RecordError("UI", e.Exception);
 
-        MessageBox.Show(
-            "出现未处理的异常，已记录日志：\n" + LogDirectory + "\n\n" + e.Exception.Message,
-            "Dell G 系列控制台",
-            MessageBoxButton.OK,
-            MessageBoxImage.Error);
-
         // 主窗口还没建起来就崩了（例如 XAML 解析失败）：继续挂着只会变成"进程在但没界面"，
         // 直接退出让日志说话。
         if (MainWindow is null || !MainWindow.IsLoaded)
@@ -153,6 +147,20 @@ public partial class App : Application
             Shutdown(1);
             return;
         }
+
+        // 收托盘藏在后台时不弹模态框：框挂在隐藏窗口上用户看不到，还会阻塞 UI 消息循环，
+        // 导致键盘钩子与后台定时器一起假死。只记日志，单次异常不杀窗口。
+        if (!MainWindow.IsVisible)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        MessageBox.Show(
+            "出现未处理的异常，已记录日志：\n" + LogDirectory + "\n\n" + e.Exception.Message,
+            "Dell G 系列控制台",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
 
         // 已加载后的单次 UI 异常不应该直接杀掉窗口
         e.Handled = true;

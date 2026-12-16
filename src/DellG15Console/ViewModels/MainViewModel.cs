@@ -61,6 +61,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private DateTime _lastSampleLogUtc = DateTime.MinValue;
     private readonly Queue<double> _sampleMsHistory = new();
 
+    // 后台看门狗：单次 WMI/LHM 调用若挂起不返回，busy 标志会一直卡住，
+    // 导致后续采样/跟随被静默跳过。超过阈值即复位标志，让下一拍重新进入。
+    private static readonly TimeSpan BusyStuckThreshold = TimeSpan.FromSeconds(20);
+    private DateTime _samplingStartedUtc = DateTime.MinValue;
+    private DateTime _thermalWatchStartedUtc = DateTime.MinValue;
+
     public MainViewModel()
     {
         IsAdministrator = CheckAdministrator();
@@ -521,9 +527,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private async void OnThermalWatchTick(object? sender, EventArgs e)
     {
+        // 看门狗：上一轮跟随疑似挂起超时，先复位标志，避免后台跟随被永久跳过
+        if (_thermalWatchBusy && DateTime.UtcNow - _thermalWatchStartedUtc > BusyStuckThreshold)
+        {
+            App.RecordError("ThermalWatchdog", new InvalidOperationException("上一轮散热跟随超时未返回，已复位并重试"));
+            _thermalWatchBusy = false;
+        }
+
         if (_disposed || _thermalWatchBusy || !_bios.IsReady) return;
 
         _thermalWatchBusy = true;
+        _thermalWatchStartedUtc = DateTime.UtcNow;
 
         try
         {
@@ -702,8 +716,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private async Task SampleAsync()
     {
+        // 看门狗：上一轮采样疑似挂起超时，先复位标志，避免后台采样被永久跳过
+        if (_sampling && DateTime.UtcNow - _samplingStartedUtc > BusyStuckThreshold)
+        {
+            App.RecordError("SampleWatchdog", new InvalidOperationException("上一轮采样超时未返回，已复位并重试"));
+            _sampling = false;
+        }
+
         if (_sampling || _disposed) return;
         _sampling = true;
+        _samplingStartedUtc = DateTime.UtcNow;
 
         try
         {
