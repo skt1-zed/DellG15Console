@@ -31,7 +31,7 @@ github-site/
 
 ### B. 安装包放到 Releases（对外下载入口）
 
-1. 仓库 **Releases → Draft a new release**，tag 填 `v3.6.18`。
+1. 仓库 **Releases → Draft a new release**，tag 填 `v3.6.19`。
 2. 附件上传：`DellG15Console.exe`、`DellG15Console-win-x64.zip`、`update-manifest.json`（单附件上限 2 GB，60 MB 级产物没问题）。
 3. 发布后，附件会得到 `https://github.com/<owner>/<repo>/releases/download/<tag>/<文件名>` 形式的固定下载地址。
 4. **更新清单地址要改**：`update-manifest.json` 里的 `url` 目前还是临时下载短链，放到 GitHub 后换成上面的 Release 附件地址；主页也会自动从 Releases API 读取附件，不必在网页里手填链接。
@@ -63,7 +63,7 @@ github-site/
 ## 三、发布第一个 Release（上传安装包）
 
 1. 仓库 **Releases → Draft a new release**。
-2. **Choose a tag** 填版本号，如 `v3.6.18`（页面会自动去掉 `v` 前缀）。
+2. **Choose a tag** 填版本号，如 `v3.6.19`（页面会自动去掉 `v` 前缀）。
 3. 标题填版本名，**Description** 按条目写更新说明，每行一条。
 4. 在附件区上传：
    - `DellG15Console.exe`（主程序）
@@ -84,7 +84,7 @@ github-site/
 ## 四、后续更新版本
 
 1. 构建好新的 exe / zip / manifest。
-2. 在 Releases 新建一个 tag（如 `v3.6.18`），上传新附件并写说明。
+2. 在 Releases 新建一个 tag（如 `v3.6.19`），上传新附件并写说明。
 3. 发布后主页自动指向最新 Release，无需改动网页；历史版本仍可在仓库 Releases 页下载。
 
 ## 约定与注意事项
