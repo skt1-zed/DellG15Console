@@ -1,0 +1,133 @@
+using System.IO;
+using System.Text.Json;
+
+namespace DellG15Console.Services;
+
+/// <summary>
+/// 本机偏好设置，落在 %LOCALAPPDATA%\DellG15Console\settings.json。
+/// 只存程序自己的开关（开机自启的状态在系统里，不在这里重复记一份）。
+/// </summary>
+public sealed class AppSettings
+{
+    private static readonly string Directory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DellG15Console");
+
+    private static readonly string FilePath = Path.Combine(Directory, "settings.json");
+
+    private static AppSettings? _current;
+
+    public static AppSettings Current => _current ??= Load();
+
+    /// <summary>点关闭按钮时收进托盘，而不是退出程序。</summary>
+    public bool MinimizeOnClose { get; set; }
+
+    /// <summary>更新清单（JSON）的地址。为空表示没配置过，检查更新时提示先填。</summary>
+    public string UpdateManifestUrl { get; set; } = "";
+
+    /// <summary>启动时自动套用上次保存/载入的灯光方案。</summary>
+    public bool LightingApplyOnStart { get; set; }
+
+    /// <summary>启动时要套用的灯光方案名（保存/载入方案时更新）。</summary>
+    public string LightingAutoProfile { get; set; } = "";
+
+    /// <summary>用户保存的命名灯光方案。</summary>
+    public List<LightingProfile> LightingProfiles { get; set; } = new();
+
+    /// <summary>上次停留的导航页 key（overview/performance/…），为空回到概览。</summary>
+    public string LastNavKey { get; set; } = "";
+
+    /// <summary>传感器刷新间隔（毫秒）。</summary>
+    public int IntervalMs { get; set; } = 1000;
+
+    /// <summary>窗口是否置顶。</summary>
+    public bool IsTopmost { get; set; }
+
+    /// <summary>是否自动跟随固件里的散热档位。</summary>
+    public bool FollowExternal { get; set; }
+
+    /// <summary>窗口几何（尺寸 / 位置 / 是否最大化），下次启动恢复。0 表示未保存过。</summary>
+    public double WindowLeft { get; set; }
+    public double WindowTop { get; set; }
+    public double WindowWidth { get; set; }
+    public double WindowHeight { get; set; }
+    public bool WindowMaximized { get; set; }
+
+    private static AppSettings Load()
+    {
+        AppSettings? loaded = null;
+        try
+        {
+            if (File.Exists(FilePath))
+            {
+                var text = File.ReadAllText(FilePath);
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    loaded = JsonSerializer.Deserialize<AppSettings>(text);
+                }
+            }
+        }
+        catch
+        {
+            // 配置读坏了就当没配过，不影响启动
+        }
+
+        loaded ??= new AppSettings();
+
+        // 旧版本/被截断的配置里可能把集合或字符串写成 null，统一兜底，避免后续解引用空引用
+        loaded.LightingProfiles ??= new();
+        foreach (var profile in loaded.LightingProfiles)
+        {
+            profile.Colors ??= new();
+            profile.Name ??= "";
+            profile.Mode ??= "steady";
+        }
+        loaded.LightingAutoProfile ??= "";
+        loaded.UpdateManifestUrl ??= "";
+        loaded.LastNavKey ??= "";
+
+        // 间隔给了 0 / 负值或越界值时回落到默认 1 秒，避免定时器拿到非法间隔
+        if (loaded.IntervalMs is < 200 or > 10000) loaded.IntervalMs = 1000;
+
+        return loaded;
+    }
+
+    public void Save()
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(Directory);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch
+        {
+            // 写不进去（权限/磁盘）只影响记忆，不影响本次开关生效
+        }
+    }
+}
+
+/// <summary>一个命名灯光方案：模式 + 速度 + 各分区颜色。</summary>
+public sealed class LightingProfile
+{
+    public string Name { get; set; } = "";
+    public string Mode { get; set; } = "steady";
+    public double Speed { get; set; } = 50;
+    public List<string> Colors { get; set; } = new();
+}
+
+/// <summary>灯光颜色（RRGGBB）的规范化与校验，界面输入与自检共用同一套规则。</summary>
+public static class LightingColor
+{
+    /// <summary>接受 #RRGGBB 或 RRGGBB，统一输出带 # 的小写 6 位 hex；非法返回 false。</summary>
+    public static bool TryNormalize(string? input, out string hex)
+    {
+        hex = "";
+        if (string.IsNullOrWhiteSpace(input)) return false;
+
+        var value = input.Trim().TrimStart('#');
+        if (value.Length != 6) return false;
+        if (!value.All(Uri.IsHexDigit)) return false;
+
+        hex = "#" + value.ToLowerInvariant();
+        return true;
+    }
+}

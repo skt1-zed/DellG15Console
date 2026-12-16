@@ -1,0 +1,353 @@
+<UserControl x:Class="DellG15Console.Views.DevicesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:DellG15Console.Controls"
+             Background="Transparent">
+
+    <UserControl.Resources>
+        <!-- 分区取色用的小圆点 -->
+        <Style x:Key="SwatchButton" TargetType="Button">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Margin" Value="0,0,7,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Ellipse x:Name="Ring" Stroke="{StaticResource LineBrush}" StrokeThickness="2" />
+                            <Ellipse Margin="4" Fill="{TemplateBinding Background}" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource TextBrush}" />
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer x:Name="Page" Style="{StaticResource PageScroll}">
+        <!-- MinHeight 绑到视口高度：内容比屏幕矮时也撑满整页，底部不留空条 -->
+        <Border Padding="20,2,20,10" controls:FillView.Fill="True">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- 键盘背光 -->
+            <Border Grid.Row="0" Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,9">
+                <StackPanel>
+                    <TextBlock Text="{Binding Keyboard.Title}" Style="{StaticResource H1}" />
+
+                    <ItemsControl ItemsSource="{Binding Keyboard.Options}" Margin="0,12,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="3" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource OptionCard}" Command="{Binding SelectCommand}" Margin="0,0,8,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Label}" FontSize="14" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Description}" Style="{StaticResource Dim}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="{Binding Keyboard.StatusText}" Style="{StaticResource StatusText}" Margin="0,12,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 键盘灯光：自动识别单色 / 多区彩色，彩色机型才展开分区与灯效 -->
+            <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,9">
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Text="键盘灯光" Style="{StaticResource H1}" />
+
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="{StaticResource ChipBrush}"
+                                BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10"
+                                Padding="9,2">
+                            <TextBlock Text="{Binding Lighting.TypeText}" FontSize="11.5"
+                                       Foreground="{StaticResource SubTextBrush}" />
+                        </Border>
+                    </Grid>
+
+                    <TextBlock Text="{Binding Lighting.DetailText}" FontSize="12"
+                               Foreground="{StaticResource SubTextBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+
+                    <!-- 多区彩色才有下面这些 -->
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Lighting.IsMultiColor}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+
+                    <!-- 分区取色 -->
+                    <ItemsControl ItemsSource="{Binding Lighting.Zones}" Margin="0,12,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="78" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Column="0" Text="{Binding Name}" Style="{StaticResource Label}"
+                                               VerticalAlignment="Center" />
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <ItemsControl ItemsSource="{Binding Swatches}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource SwatchButton}" Background="{Binding Brush}"
+                                                            Command="{Binding SelectCommand}" ToolTip="{Binding Hex}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                            <Border Background="{StaticResource InsetBrush}" CornerRadius="7" Padding="8,4">
+                                                <TextBox Width="96" Text="{Binding CustomHex, UpdateSourceTrigger=PropertyChanged}"
+                                                         BorderThickness="0" Background="Transparent"
+                                                         Foreground="{StaticResource TextBrush}" CaretBrush="{StaticResource TextBrush}"
+                                                         FontSize="11.5" VerticalContentAlignment="Center"
+                                                         ToolTip="输入 #RRGGBB 自定义颜色" />
+                                            </Border>
+                                            <Button Content="自定义颜色" Style="{StaticResource Chip}"
+                                                    Command="{Binding ApplyCustomCommand}" Margin="8,0,0,0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- 灯效模式 -->
+                    <ItemsControl ItemsSource="{Binding Lighting.Modes}" Margin="0,4,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource Chip}" Content="{Binding Label}"
+                                        Command="{Binding SelectCommand}" Margin="0,0,8,8" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- 速度 + 应用 -->
+                    <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" Text="速度" Style="{StaticResource Label}" VerticalAlignment="Center"
+                                   Margin="0,0,10,0" />
+
+                        <Slider Grid.Column="1" Style="{StaticResource AccentSlider}" Minimum="10" Maximum="100"
+                                Value="{Binding Lighting.Speed, Mode=TwoWay}" VerticalAlignment="Center"
+                                Margin="0,0,10,0" />
+
+                        <TextBlock Grid.Column="2" Text="{Binding Lighting.SpeedText}" FontSize="13"
+                                   Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" Margin="0,0,14,0" />
+
+                        <Button Grid.Column="3" Content="应用灯光" Style="{StaticResource GhostButton}"
+                                Command="{Binding Lighting.ApplyCommand}" IsEnabled="{Binding Lighting.CanApply}"
+                                VerticalAlignment="Center" />
+                    </Grid>
+
+                    <!-- 灯光方案：保存 / 套用 / 删除 + 开机套用 -->
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Background="{StaticResource InsetBrush}" CornerRadius="9" Padding="10,7" Margin="0,0,8,0">
+                            <TextBox Text="{Binding Lighting.ProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     BorderThickness="0" Background="Transparent" Foreground="{StaticResource TextBrush}"
+                                     CaretBrush="{StaticResource TextBrush}" FontSize="12" VerticalContentAlignment="Center" />
+                        </Border>
+                        <Button Grid.Column="1" Content="保存为方案" Style="{StaticResource GhostButton}"
+                                Command="{Binding Lighting.SaveProfileCommand}" Margin="0,0,8,0" />
+                        <CheckBox Grid.Column="2" Content="启动时套用" Foreground="{StaticResource SubTextBrush}" FontSize="12"
+                                  VerticalAlignment="Center" IsChecked="{Binding Lighting.ApplyOnStart, Mode=TwoWay}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Lighting.SavedProfiles}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
+                                               Foreground="{StaticResource TextBrush}" />
+                                    <Button Grid.Column="1" Content="套用" Style="{StaticResource GhostButton}"
+                                            Command="{Binding DataContext.Lighting.LoadProfileCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}" Margin="0,0,6,0" />
+                                    <Button Grid.Column="2" Content="删除" Style="{StaticResource GhostButton}"
+                                            Command="{Binding DataContext.Lighting.DeleteProfileCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Lighting.StatusText}" FontSize="11.5" Margin="0,10,0,0" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource SubTextBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Lighting.StatusKind}" Value="ok">
+                                        <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Lighting.StatusKind}" Value="warn">
+                                        <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Lighting.StatusKind}" Value="error">
+                                        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <!-- 背光超时 -->
+            <Grid Grid.Row="2" Margin="0,0,0,9">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding TimeoutAc.Title}" Style="{StaticResource H1}" Margin="0,0,0,12" />
+
+                        <ItemsControl ItemsSource="{Binding TimeoutAc.Options}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource Chip}" Content="{Binding Label}"
+                                            Command="{Binding SelectCommand}" Margin="0,0,8,8" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="{Binding TimeoutAc.StatusText}" Style="{StaticResource StatusText}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding TimeoutBatt.Title}" Style="{StaticResource H1}" Margin="0,0,0,12" />
+
+                        <ItemsControl ItemsSource="{Binding TimeoutBatt.Options}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource Chip}" Content="{Binding Label}"
+                                            Command="{Binding SelectCommand}" Margin="0,0,8,8" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="{Binding TimeoutBatt.StatusText}" Style="{StaticResource StatusText}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- 设备开关 -->
+            <Border Grid.Row="3" Style="{StaticResource Card}" Padding="16,12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Text="设备开关" Style="{StaticResource H1}" Margin="0,0,0,12" />
+
+                    <ItemsControl Grid.Row="2" ItemsSource="{Binding Switches}" VerticalAlignment="Top">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" FontSize="13.5" Foreground="{StaticResource TextBrush}"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding StatusText}" Style="{StaticResource StatusText}" FontSize="11"
+                                                   Margin="10,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+
+                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Options}" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource Chip}" Content="{Binding Label}"
+                                                        Command="{Binding SelectCommand}" MinWidth="72" Margin="0,0,8,0" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Grid.Row="3" Style="{StaticResource Dim}" Margin="0,6,0,0"
+                               Text="网卡/蓝牙关闭后需重启才能恢复；摄像头/麦克风立即生效。" />
+                </Grid>
+            </Border>
+        </Grid>
+        </Border>
+    </ScrollViewer>
+</UserControl>

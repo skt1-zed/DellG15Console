@@ -1,0 +1,214 @@
+namespace DellG15Console.Models;
+
+/// <summary>机型信息，开机时自动检测。</summary>
+public sealed class DeviceProfile
+{
+    public string Manufacturer { get; init; } = "";
+    public string Model { get; init; } = "";
+    public string ProductName { get; init; } = "";
+    public string BiosVersion { get; init; } = "";
+    public string BiosDate { get; init; } = "";
+    public string ServiceTag { get; init; } = "";
+    public string Board { get; init; } = "";
+
+    /// <summary>归一化后的系列名，如 "G15 5511"。识别不出时退化为原始机型串。</summary>
+    public string DisplaySeries { get; init; } = "";
+
+    /// <summary>是否认定为戴尔 G 系列（G3 / G5 / G7 / G15 / G16）。</summary>
+    public bool IsDellGSeries { get; init; }
+
+    /// <summary>Win32_ComputerSystemProduct.SKUNumber，同一型号不同配置靠它区分。</summary>
+    public string SystemSku { get; init; } = "";
+
+    /// <summary>Win32_ComputerSystemProduct.Version，戴尔常写 "1.0" 之类，仅作参考。</summary>
+    public string ProductVersion { get; init; } = "";
+
+    /// <summary>机箱类型（SMBIOS ChassisTypes 翻译成人话）。</summary>
+    public string Chassis { get; init; } = "";
+
+    /// <summary>系列名里的四位数字，如 "G15 5511" 的 "5511"。</summary>
+    public string ModelNumber { get; init; } = "";
+
+    public string Summary => string.IsNullOrWhiteSpace(DisplaySeries) ? Model : DisplaySeries;
+
+    public string VendorText => string.IsNullOrWhiteSpace(Manufacturer) ? "未知厂商" : Manufacturer;
+}
+
+/// <summary>一条能力探测结果：界面上显示成小徽标。</summary>
+public sealed class MachineCheck
+{
+    public string Name { get; init; } = "";
+    public string State { get; init; } = "";
+    public bool Ok { get; init; }
+}
+
+/// <summary>
+/// 机型与硬件配置的自动识别结果。
+/// 身份信息来自 SMBIOS / WMI，配置摘要来自已经读好的系统清单（不重复查询）。
+/// </summary>
+public sealed class MachineProfile
+{
+    /// <summary>识别出来的整机名，如 "Dell G15 5511"。</summary>
+    public string Headline { get; init; } = "";
+
+    /// <summary>厂商 · 年份 · 平台 · 尺寸，如 "Dell Inc. · 2021 款 · 第 11 代酷睿 · 15.6 英寸"。</summary>
+    public string Subline { get; init; } = "";
+
+    /// <summary>只含年份 / 代际 / 尺寸的平台描述，厂商与机型类型在清单里已有单独一行。</summary>
+    public string PlatformLine { get; init; } = "";
+
+    /// <summary>徽标，如 "已识别 · 专用适配"。</summary>
+    public string Badge { get; init; } = "";
+
+    /// <summary>是不是已在真机逐项验证过的机型（实测适配集合内）。</summary>
+    public bool IsTargetMachine { get; init; }
+
+    /// <summary>侧栏一行规格："i5-11260H · RTX 3050 · 16 GB"。</summary>
+    public string ShortSpec { get; init; } = "";
+
+    /// <summary>配置条："i5-11260H · RTX 3050 Laptop · 16 GB DDR4-3200 · 512 GB NVMe · 1920×1080 120 Hz"。</summary>
+    public string SpecStrip { get; init; } = "";
+
+    /// <summary>识别依据，写清楚每条信息是从哪个 SMBIOS 字段来的。</summary>
+    public string Evidence { get; init; } = "";
+
+    /// <summary>能力探测结果。</summary>
+    public List<MachineCheck> Checks { get; init; } = new();
+}
+
+/// <summary>一条 BIOS 属性的只读快照。</summary>
+public sealed class BiosAttributeInfo
+{
+    public string Name { get; init; } = "";
+    public string Value { get; init; } = "";
+    public IReadOnlyList<string> PossibleValues { get; init; } = Array.Empty<string>();
+    public bool IsReadOnly { get; init; }
+
+    /// <summary>Enum / Integer / String 三种来源类。</summary>
+    public string Kind { get; init; } = "Enum";
+
+    public int IntValue { get; init; }
+    public int MinValue { get; init; }
+    public int MaxValue { get; init; }
+}
+
+/// <summary>单条内存信息（来自 Win32_PhysicalMemory）。</summary>
+public sealed class MemoryModuleInfo
+{
+    public string Slot { get; init; } = "";
+    public string Manufacturer { get; init; } = "";
+    public string PartNumber { get; init; } = "";
+    public double CapacityGb { get; init; }
+    public int RatedMhz { get; init; }
+    public int ConfiguredMhz { get; init; }
+    public string FormFactor { get; init; } = "";
+    public string MemoryType { get; init; } = "";
+
+    public string CapacityText => CapacityGb >= 1 ? $"{CapacityGb:0.#} GB" : $"{CapacityGb * 1024:0} MB";
+    public string SpeedText => ConfiguredMhz > 0 ? $"{ConfiguredMhz} MT/s" : $"{RatedMhz} MT/s";
+
+    /// <summary>内存类型 + 封装形式，例如 “DDR4 SODIMM”。SMBIOS 没给就不编。</summary>
+    public string TypeText
+    {
+        get
+        {
+            var parts = new List<string>(2);
+            if (!string.IsNullOrWhiteSpace(MemoryType)) parts.Add(MemoryType.Trim());
+            if (!string.IsNullOrWhiteSpace(FormFactor)) parts.Add(FormFactor.Trim());
+            return parts.Count == 0 ? "" : string.Join(" ", parts);
+        }
+    }
+
+    /// <summary>概览卡片里那条内存的第二行：厂商 + 频率（类型已经在卡片上半部单独写了，这里不重复）。</summary>
+    public string VendorSpeedText
+    {
+        get
+        {
+            var vendor = VendorText;
+            return vendor.Length == 0 ? SpeedDetailText : $"{vendor} · {SpeedDetailText}";
+        }
+    }
+
+    /// <summary>额定频率与当前实际频率不同时，两个都写出来（例如 3200 MT/s（标称 2933 MT/s））。</summary>
+    public string SpeedDetailText
+    {
+        get
+        {
+            if (RatedMhz > 0 && ConfiguredMhz > 0 && RatedMhz != ConfiguredMhz && ConfiguredMhz != RatedMhz)
+                return $"{ConfiguredMhz} MT/s（标称 {RatedMhz} MT/s）";
+            return SpeedText;
+        }
+    }
+    public string Title => string.IsNullOrWhiteSpace(PartNumber) ? "未知型号" : PartNumber.Trim();
+
+    /// <summary>厂商名在 SMBIOS 里常是厂商 ID 的十六进制串，能省就不显示。</summary>
+    public string VendorText
+    {
+        get
+        {
+            var vendor = (Manufacturer ?? "").Trim();
+            if (vendor.Length == 0) return "";
+            if (vendor.All(c => Uri.IsHexDigit(c))) return "";
+            return vendor;
+        }
+    }
+}
+
+/// <summary>一次采样得到的全部传感器读数。</summary>
+public sealed class SensorSnapshot
+{
+    public DateTime Timestamp { get; init; } = DateTime.Now;
+
+    public double CpuTempC { get; init; } = double.NaN;
+    public double CpuPowerW { get; init; } = double.NaN;
+    public double CpuLoadPct { get; init; } = double.NaN;
+    public double CpuFanRpm { get; init; } = double.NaN;
+    public double CpuClockGhz { get; init; } = double.NaN;
+
+    public double GpuTempC { get; init; } = double.NaN;
+    public double GpuPowerW { get; init; } = double.NaN;
+    public double GpuLoadPct { get; init; } = double.NaN;
+    public double GpuFanRpm { get; init; } = double.NaN;
+    public double GpuClockMhz { get; init; } = double.NaN;
+
+    public string CpuName { get; init; } = "";
+    public string GpuName { get; init; } = "";
+    public string FanSource { get; init; } = "";
+
+    public bool HasFanReading => !double.IsNaN(CpuFanRpm) || !double.IsNaN(GpuFanRpm);
+}
+
+/// <summary>电池概况（root\wmi 电池类 + Win32_Battery）。</summary>
+public sealed class BatteryInfo
+{
+    public int ChargePercent { get; init; } = -1;
+    public int DesignCapacityMwh { get; init; }
+    public int FullChargeCapacityMwh { get; init; }
+    public int CycleCount { get; init; } = -1;
+    public int VoltageMv { get; init; }
+    public string Chemistry { get; init; } = "";
+    public bool IsCharging { get; init; }
+    public bool HasBattery { get; init; }
+
+    public double HealthPercent =>
+        DesignCapacityMwh > 0 && FullChargeCapacityMwh > 0
+            ? Math.Round(FullChargeCapacityMwh * 100d / DesignCapacityMwh, 1)
+            : double.NaN;
+
+    public string HealthText => double.IsNaN(HealthPercent) ? "--" : $"{HealthPercent:0.#}%";
+    public string DesignText => DesignCapacityMwh > 0 ? $"{DesignCapacityMwh / 1000d:0.0} Wh" : "--";
+    public string FullText => FullChargeCapacityMwh > 0 ? $"{FullChargeCapacityMwh / 1000d:0.0} Wh" : "--";
+    public string CycleText => CycleCount >= 0 ? $"{CycleCount} 次" : "--";
+    public string ChargeText => ChargePercent >= 0 ? $"{ChargePercent}%" : "--";
+}
+
+/// <summary>系统信息页的一行。</summary>
+public sealed class InventoryItem
+{
+    public string Group { get; init; } = "";
+    public string Label { get; init; } = "";
+    public string Value { get; init; } = "";
+
+    /// <summary>次要说明（驱动版本、容量、固件等），显示在值下方的小字。</summary>
+    public string Detail { get; init; } = "";
+}

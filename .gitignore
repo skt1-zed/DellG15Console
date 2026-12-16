@@ -1,0 +1,18 @@
+# 构建产物
+**/bin/
+**/obj/
+*.user
+*.suo
+.vs/
+.idea/
+.DS_Store
+
+# 发布产物（随 Release 附件分发，不入库）
+dist/
+
+# 界面设计稿与真机截图（含本机硬件标识，不入库）
+docs/
+
+# 日志与本地配置
+*.log
+*.local
