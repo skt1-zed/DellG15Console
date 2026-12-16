@@ -10,8 +10,11 @@
 # 发布产物（随 Release 附件分发，不入库）
 dist/
 
-# 界面设计稿与真机截图（含本机硬件标识，不入库）
-docs/
+# docs 下历史界面设计稿与真机截图（含本机硬件标识，不入库）；仅保留 Pages 站点文件
+docs/preview-v2/
+docs/ui-preview.html
+docs/ui-preview.png
+docs/ui-preview-v2.html
 
 # 日志与本地配置
 *.log
