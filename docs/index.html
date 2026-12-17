@@ -248,45 +248,53 @@
 
   <!-- ===== 对比 AWCC ===== -->
   <section id="compare">
-    <div class="sec-title">与 AWCC 对比 <span>轻量离线，只保留日常用到的控制</span></div>
+    <div class="sec-title">与 AWCC 对比 <span>轻量离线 · 直读硬件 · 真实生效 · 不捆绑成套套件</span></div>
     <div class="compare">
       <div class="cmp-cell cmp-head">对比维度</div>
       <div class="cmp-cell cmp-head us">本应用<span class="sub">轻量离线 · 聚焦 G 系列日常管控</span></div>
       <div class="cmp-cell cmp-head awcc">AWCC 官方套件<span class="sub">成套生态 · 功能面更广</span></div>
 
       <div class="cmp-cell cmp-dim">安装形态</div>
-      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">单文件免安装</span><p>约 64 MB，下载即用，无需解压，也不装配套组件与后台服务。</p></div></div></div>
-      <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">成套官方套件</span><p>安装包数百 MB，需完整安装并注册多个后台服务。</p></div></div></div>
-
-      <div class="cmp-cell cmp-dim">启动速度</div>
-      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">启动即用</span><p>无长时间加载与界面转圈，进入即可看到实时状态。</p></div></div></div>
-      <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">加载偏慢</span><p>部分机型反馈启动加载较慢、界面响应迟滞，背光可能延后点亮。</p></div></div></div>
+      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">单文件免安装</span><p>约 64 MB，下载即用；不注册后台服务，删除即清理干净。</p></div></div></div>
+      <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">成套官方套件</span><p>需完整安装并注册多个后台组件与配套服务。</p></div></div></div>
 
       <div class="cmp-cell cmp-dim">资源占用</div>
-      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">单进程轻量常驻</span><p>按需读取硬件状态，空载占用低，不挂多个常驻子代理。</p></div></div></div>
-      <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">多服务常驻轮询</span><p>后台服务与子代理常驻并轮询 WMI，部分版本空载 CPU / 内存偏高。</p></div></div></div>
+      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">单进程轻量常驻</span><p>按需读取硬件状态，空载约 1% CPU、内存约 260 MB，不挂多个常驻子代理轮询。</p></div></div></div>
+      <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">后台组件常驻</span><p>服务与子代理常驻并轮询硬件状态，部分版本空载占用相对更高。</p></div></div></div>
+
+      <div class="cmp-cell cmp-dim">启动速度</div>
+      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">启动即用</span><p>进入即见实时温度、功耗与风扇，无长时间加载与界面转圈。</p></div></div></div>
+      <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">初始化环节较多</span><p>套件需加载多个模块，部分机型启动与界面响应偏慢。</p></div></div></div>
 
       <div class="cmp-cell cmp-dim">联网与账号</div>
-      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">本地离线运行</span><p>日常不联网，无需账号登录，断网也能正常管控。</p></div></div></div>
+      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">本地离线运行</span><p>日常不联网、无需账号登录，断网也能正常监测与管控。</p></div></div></div>
       <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">部分需联网校验</span><p>部分配置启动需联网校验，部分功能依赖配套服务或账号。</p></div></div></div>
 
-      <div class="cmp-cell cmp-dim">数据留存</div>
-      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">数据留在本机</span><p>配置与诊断信息不上传，隐私数据不出设备。</p></div></div></div>
+      <div class="cmp-cell cmp-dim">数据隐私</div>
+      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">数据只留本机</span><p>配置与诊断信息不上传，隐私数据不出设备；诊断文本可一键复制导出。</p></div></div></div>
       <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">支持云端同步</span><p>部分功能可绑定账号，将配置与信息同步到云端。</p></div></div></div>
 
+      <div class="cmp-cell cmp-dim">控制有效性</div>
+      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">直读固件 · 回读校验</span><p>散热走 EC 直通切换风扇曲线，写完回读固件交叉校验，界面明确标注「立即生效 / 重启后生效」。</p></div></div></div>
+      <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">套件统一调度</span><p>硬件控制由官方套件统一调度，可用项随套件版本与机型提供。</p></div></div></div>
+
+      <div class="cmp-cell cmp-dim">自定义能力</div>
+      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">区间与灯光可定制</span><p>自定义充电起止区间；键盘常亮 / 彩色 / 呼吸 / 波浪等方案，交流与电池两套超时，方案可保存载入；机身 G 键可学习绑定。</p></div></div></div>
+      <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">随套件提供</span><p>灯光与策略由套件统一管理，可选项以官方套件为准。</p></div></div></div>
+
       <div class="cmp-cell cmp-dim">控制范围</div>
-      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">聚焦日常管控</span><p>温度 / 功耗 / 风扇监测、散热档位、键盘背光、电池充电区间。</p></div></div></div>
+      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">日常管控全覆盖</span><p>温度 / 功耗 / 占用 / 频率 / 风扇实时监测，散热四档、显卡输出模式、充电策略、键盘背光、设备开关与整机清单。</p></div></div></div>
       <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">成套外设生态</span><p>游戏库、外设、灯光生态、宏、性能模式等一并管理，功能面更广。</p></div></div></div>
 
       <div class="cmp-cell cmp-dim">适用机型</div>
-      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">Dell G 系列</span><p>面向 G 系列游戏本调校。</p></div></div></div>
-      <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">Dell G 系列</span><p>同属戴尔游戏本机型范围。</p></div></div></div>
+      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">Dell G 系列</span><p>面向 Dell G 系列游戏本调校。</p></div></div></div>
+      <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">戴尔更广机型</span><p>覆盖戴尔游戏本及更多机型范围。</p></div></div></div>
     </div>
 
     <div class="cmp-verdict">
       <div class="verdict us">
         <h4>本应用适合</h4>
-        <p>只想轻量管控散热、背光、充电与状态监测，不愿安装成套套件、偏好离线本地运行的 Dell G 系列用户。</p>
+        <p>想要轻量离线、直读硬件状态、切换即生效并可回读校验，不愿安装成套套件、不希望后台常驻服务的 Dell G 系列用户。</p>
       </div>
       <div class="verdict awcc">
         <h4>AWCC 适合</h4>
@@ -294,7 +302,7 @@
       </div>
     </div>
 
-    <p class="cmp-foot">日常用到的监测、散热、背光、充电，<strong>一个轻量程序就够</strong>；不需要的成套功能不捆绑。</p>
+    <p class="cmp-foot">监测、散热、背光、充电、设备开关，<strong>一个轻量程序即可覆盖</strong>；成套套件里用不到的游戏库、外设生态与宏管理不捆绑。</p>
     <p class="cmp-note">上表为公开反馈与实际使用的概括，不同版本、机型表现可能不同；AWCC 功能更全，适合需要成套外设与生态管理的用户。</p>
   </section>
 
