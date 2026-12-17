@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using DellG15Console.Models;
 using DellG15Console.Services;
@@ -327,6 +328,7 @@ public sealed class SettingsViewModel : ObservableObject
     private int _intervalMs = 1000;
     private bool _isTopmost;
     private bool _startWithWindows;
+    private bool _startupBusy;
     private bool _minimizeOnClose;
     private string _startupStatusText = "";
     private string _diagnostics = "";
@@ -457,8 +459,21 @@ public sealed class SettingsViewModel : ObservableObject
         set
         {
             if (!Set(ref _startWithWindows, value)) return;
+            if (_startupBusy) return;
 
-            var result = ApplyStartup(value);
+            _ = ApplyStartupAsync(value);
+        }
+    }
+
+    private async Task ApplyStartupAsync(bool enable)
+    {
+        _startupBusy = true;
+        StartupStatusText = enable ? "正在写入开机自启…" : "正在移除开机自启…";
+
+        try
+        {
+            // schtasks 子进程放到后台线程跑，避免最长数秒的等待卡住界面
+            var result = await Task.Run(() => ApplyStartup(enable)).ConfigureAwait(true);
 
             if (!result.ok)
             {
@@ -468,6 +483,16 @@ public sealed class SettingsViewModel : ObservableObject
 
             StartupStatusText = StartupService.Describe(StartupService.Query());
             Notify?.Invoke(result.message);
+        }
+        catch (Exception ex)
+        {
+            StartupStatusText = "自启设置失败：" + ex.Message;
+            _startWithWindows = StartupService.IsEnabled;
+            OnPropertyChanged(nameof(StartWithWindows));
+        }
+        finally
+        {
+            _startupBusy = false;
         }
     }
 

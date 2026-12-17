@@ -36,6 +36,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly HardwareMonitorService _monitor = new();
     private readonly DellThermalControl _thermal = new();
     private readonly GKeyHotkey _hotkey = new();
+    private Action? _hotkeyStatusChanged;
     private readonly Dictionary<string, object> _pages = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _timer;
     private readonly DispatcherTimer _thermalWatch;
@@ -257,13 +258,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Settings.LearnGKeyCommand = new RelayCommand(_ => _hotkey.BeginLearn());
         Settings.ClearGKeyCommand = new RelayCommand(_ => _hotkey.Clear());
         Settings.GKeyStatus = _hotkey.Status;
-        _hotkey.StatusChanged += () =>
+        _hotkeyStatusChanged = () =>
         {
             Settings.GKeyStatus = _hotkey.Status;
 
             // G 键的绑定状态是"能力探测"的一行，状态一变就重算，界面不会停在旧结论上
             Machine = BuildMachineProfile();
         };
+        _hotkey.StatusChanged += _hotkeyStatusChanged;
         _hotkey.Pressed += OnGKeyPressed;
         _hotkey.Start();
         Settings.IntervalChanged += (_, _) => RestartTimer();
@@ -1054,6 +1056,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _thermalWatch.Tick -= OnThermalWatchTick;
         _toastTimer.Stop();
         _hotkey.Pressed -= OnGKeyPressed;
+        if (_hotkeyStatusChanged is not null) _hotkey.StatusChanged -= _hotkeyStatusChanged;
         _hotkey.Dispose();
         _monitor.Dispose();
         _thermal.Dispose();

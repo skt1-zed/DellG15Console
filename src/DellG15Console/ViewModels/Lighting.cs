@@ -337,17 +337,19 @@ public sealed class KeyboardLightingViewModel : ObservableObject
             for (var i = 0; i < Zones.Count && i < _profile.ZoneAttributes.Count; i++)
             {
                 var attribute = _profile.ZoneAttributes[i];
-                var hex = Zones[i].CurrentHex.TrimStart('#');
+                var zone = Zones[i];
+                var hex = zone.CurrentHex.TrimStart('#');
 
-                var result = _bios.Set(attribute, hex);
+                // WMI 写入走后台线程，避免多分区逐区枚举 BIOS 属性时卡住界面
+                var result = await Task.Run(() => _bios.Set(attribute, hex)).ConfigureAwait(true);
 
                 // 部分机型的颜色值是带 # 的字符串，退一步再试一次
-                if (!result.Ok) result = _bios.Set(attribute, "#" + hex);
+                if (!result.Ok) result = await Task.Run(() => _bios.Set(attribute, "#" + hex)).ConfigureAwait(true);
 
                 if (!result.Ok)
                 {
                     var reason = result.Message.Length > 0 ? result.Message : "写入被拒";
-                    failures.Add($"{Zones[i].Name}：{reason}");
+                    failures.Add($"{zone.Name}：{reason}");
                 }
 
                 await Task.Delay(60);
