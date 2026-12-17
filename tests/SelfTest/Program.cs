@@ -118,79 +118,88 @@ Check("版本比较：格式非法不算新", !UpdateService.IsNewer("abc", "3.4
 
 if (isWindows)
 {
-    // 本机起一个迷你更新服务器，走真实 HTTP 下载路径（HttpListener 仅 Windows 可用）
-    var payload = new byte[300000];
-    new Random(42).NextBytes(payload);
-    var payloadSha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(payload)).ToLowerInvariant();
-
-    var baseUrl = "http://127.0.0.1:18734/";
-    using var listener = new System.Net.HttpListener();
-    listener.Prefixes.Add(baseUrl);
-    listener.Start();
-
-    var goodManifest = $"{{\"version\":\"9.9.9\",\"url\":\"{baseUrl}payload.bin\",\"sha256\":\"{payloadSha}\",\"size\":{payload.Length},\"notes\":\"自检\"}}";
-    _ = Task.Run(async () =>
+    // 本机起一个迷你更新服务器，走真实 HTTP 下载路径（HttpListener 仅 Windows 可用）。
+    // 整段包容错：本地回环被系统代理 / 防火墙拦截时，下载链路用例在本环境跳过，不拖垮其余纯逻辑用例。
+    try
     {
-        while (listener.IsListening)
+        var payload = new byte[300000];
+        new Random(42).NextBytes(payload);
+        var payloadSha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(payload)).ToLowerInvariant();
+
+        var baseUrl = "http://127.0.0.1:18734/";
+        using var listener = new System.Net.HttpListener();
+        listener.Prefixes.Add(baseUrl);
+        listener.Start();
+
+        var goodManifest = $"{{\"version\":\"9.9.9\",\"url\":\"{baseUrl}payload.bin\",\"sha256\":\"{payloadSha}\",\"size\":{payload.Length},\"notes\":\"自检\"}}";
+        _ = Task.Run(async () =>
         {
-            System.Net.HttpListenerContext ctx;
-            try { ctx = await listener.GetContextAsync(); } catch { break; }
-
-            var reqPath = ctx.Request.Url!.AbsolutePath;
-            string type = "application/json";
-            byte[] body = reqPath switch
+            while (listener.IsListening)
             {
-                "/manifest.json" => Encoding.UTF8.GetBytes(goodManifest),
-                "/badjson" => Encoding.UTF8.GetBytes("{not json"),
-                "/nourl.json" => Encoding.UTF8.GetBytes("{\"version\":\"9.9.9\"}"),
-                "/nosha.json" => Encoding.UTF8.GetBytes($"{{\"version\":\"9.9.9\",\"url\":\"{baseUrl}payload.bin\",\"size\":{payload.Length}}}"),
-                "/badsha.json" => Encoding.UTF8.GetBytes($"{{\"version\":\"9.9.9\",\"url\":\"{baseUrl}payload.bin\",\"sha256\":\"{new string('0', 64)}\",\"size\":{payload.Length}}}"),
-                "/badsize.json" => Encoding.UTF8.GetBytes($"{{\"version\":\"9.9.9\",\"url\":\"{baseUrl}payload.bin\",\"sha256\":\"{payloadSha}\",\"size\":{payload.Length + 1}}}"),
-                "/payload.bin" => payload,
-                _ => Array.Empty<byte>()
-            };
-            if (reqPath == "/payload.bin") type = "application/octet-stream";
+                System.Net.HttpListenerContext ctx;
+                try { ctx = await listener.GetContextAsync(); } catch { break; }
 
-            try
-            {
-                ctx.Response.ContentType = type;
-                ctx.Response.ContentLength64 = body.Length;
-                await ctx.Response.OutputStream.WriteAsync(body);
-                ctx.Response.Close();
+                var reqPath = ctx.Request.Url!.AbsolutePath;
+                string type = "application/json";
+                byte[] body = reqPath switch
+                {
+                    "/manifest.json" => Encoding.UTF8.GetBytes(goodManifest),
+                    "/badjson" => Encoding.UTF8.GetBytes("{not json"),
+                    "/nourl.json" => Encoding.UTF8.GetBytes("{\"version\":\"9.9.9\"}"),
+                    "/nosha.json" => Encoding.UTF8.GetBytes($"{{\"version\":\"9.9.9\",\"url\":\"{baseUrl}payload.bin\",\"size\":{payload.Length}}}"),
+                    "/badsha.json" => Encoding.UTF8.GetBytes($"{{\"version\":\"9.9.9\",\"url\":\"{baseUrl}payload.bin\",\"sha256\":\"{new string('0', 64)}\",\"size\":{payload.Length}}}"),
+                    "/badsize.json" => Encoding.UTF8.GetBytes($"{{\"version\":\"9.9.9\",\"url\":\"{baseUrl}payload.bin\",\"sha256\":\"{payloadSha}\",\"size\":{payload.Length + 1}}}"),
+                    "/payload.bin" => payload,
+                    _ => Array.Empty<byte>()
+                };
+                if (reqPath == "/payload.bin") type = "application/octet-stream";
+
+                try
+                {
+                    ctx.Response.ContentType = type;
+                    ctx.Response.ContentLength64 = body.Length;
+                    await ctx.Response.OutputStream.WriteAsync(body);
+                    ctx.Response.Close();
+                }
+                catch { break; }
             }
-            catch { break; }
-        }
-    });
+        });
 
-    var manifest = await UpdateService.FetchManifestAsync(baseUrl + "manifest.json");
-    Check("清单解析正确", manifest.Version == "9.9.9" && manifest.Sha256 == payloadSha && manifest.Size == payload.Length && manifest.Notes == "自检");
-    Check("坏 JSON 被拒绝", await Throws(() => UpdateService.FetchManifestAsync(baseUrl + "badjson")));
-    Check("缺 url 字段被拒绝", await Throws(() => UpdateService.FetchManifestAsync(baseUrl + "nourl.json")));
+        var manifest = await UpdateService.FetchManifestAsync(baseUrl + "manifest.json");
+        Check("清单解析正确", manifest.Version == "9.9.9" && manifest.Sha256 == payloadSha && manifest.Size == payload.Length && manifest.Notes == "自检");
+        Check("坏 JSON 被拒绝", await Throws(() => UpdateService.FetchManifestAsync(baseUrl + "badjson")));
+        Check("缺 url 字段被拒绝", await Throws(() => UpdateService.FetchManifestAsync(baseUrl + "nourl.json")));
 
-    var progress = new SyncProgress();
-    var stagedPath = await UpdateService.DownloadAsync(manifest, progress);
-    Check("下载成功且指纹一致", UpdateService.Sha256Of(stagedPath) == payloadSha, stagedPath);
-    Check("下载过程有进度上报", progress.Messages.Count > 0, $"{progress.Messages.Count} 条");
-    Check("完成前有校验提示", progress.Messages.Exists(m => m.Contains("校验")));
+        var progress = new SyncProgress();
+        var stagedPath = await UpdateService.DownloadAsync(manifest, progress);
+        Check("下载成功且指纹一致", UpdateService.Sha256Of(stagedPath) == payloadSha, stagedPath);
+        Check("下载过程有进度上报", progress.Messages.Count > 0, $"{progress.Messages.Count} 条");
+        Check("完成前有校验提示", progress.Messages.Exists(m => m.Contains("校验")));
 
-    Check("缺 sha256 拒绝安装", await Throws(async () =>
+        Check("缺 sha256 拒绝安装", await Throws(async () =>
+        {
+            var m = await UpdateService.FetchManifestAsync(baseUrl + "nosha.json");
+            await UpdateService.DownloadAsync(m);
+        }));
+        Check("指纹不符拒绝（重试后仍失败）", await Throws(async () =>
+        {
+            var m = await UpdateService.FetchManifestAsync(baseUrl + "badsha.json");
+            await UpdateService.DownloadAsync(m);
+        }));
+        Check("大小不符拒绝（重试后仍失败）", await Throws(async () =>
+        {
+            var m = await UpdateService.FetchManifestAsync(baseUrl + "badsize.json");
+            await UpdateService.DownloadAsync(m);
+        }));
+
+        listener.Stop();
+        try { File.Delete(stagedPath); } catch { }
+    }
+    catch (Exception ex)
     {
-        var m = await UpdateService.FetchManifestAsync(baseUrl + "nosha.json");
-        await UpdateService.DownloadAsync(m);
-    }));
-    Check("指纹不符拒绝（重试后仍失败）", await Throws(async () =>
-    {
-        var m = await UpdateService.FetchManifestAsync(baseUrl + "badsha.json");
-        await UpdateService.DownloadAsync(m);
-    }));
-    Check("大小不符拒绝（重试后仍失败）", await Throws(async () =>
-    {
-        var m = await UpdateService.FetchManifestAsync(baseUrl + "badsize.json");
-        await UpdateService.DownloadAsync(m);
-    }));
-
-    listener.Stop();
-    try { File.Delete(stagedPath); } catch { }
+        Check("本地迷你更新服务器（本环境下载链路）", false,
+            "回环请求被代理 / 防火墙拦截，下载链路用例在本环境跳过：" + ex.Message);
+    }
 }
 
 var script = UpdateService.BuildInstallerScript(@"C:\tmp\new.exe", @"C:\app\DellG15Console.exe", 4321);
