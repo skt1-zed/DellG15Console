@@ -335,21 +335,21 @@
 /* ===== 仓库配置：把下面两项改成你的 GitHub 用户名与仓库名 ===== */
 const REPO = { owner: "skt1-zed", repo: "DellG15Console" };
 
-/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.6.20 一致 ===== */
+/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.6.21 一致 ===== */
 const FALLBACK = {
   current: {
-    version: "3.6.20",
-    date: "2026-12-17",
-    title: "界面卡顿与资源残留修复",
+    version: "3.6.21",
+    date: "2026-12-18",
+    title: "产品更名为 GConsole",
     machine: "Dell G 系列",
     stack: "WPF · .NET 8 · 单文件自包含 · Windows x64",
     notes: [
-      "开机自启与多分区灯光写入改为后台执行，不再阻塞主界面。",
-      "补充 G 键事件退订，避免重复订阅；自检本地下载链路容错加固。"
+      "产品更名为 GConsole：窗口标题、托盘悬浮、诊断信息与程序集产品名统一为 GConsole。",
+      "功能与机型适配保持不变。"
     ],
-    exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.20/DellG15Console.exe", size: 67349414, sha256: "c38a8092ad78b1ff5170d61e6df73d4ae422acd61ef82d35540dd0a4b16edd64" },
-    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.20/DellG15Console-win-x64.zip", size: 61943965, sha256: "a46d5221e73e830f4b58114ed3cf86a349c303cae1b785d791cbab98524c12dc" },
-    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.20/update-manifest.json" }
+    exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.21/DellG15Console.exe", size: 67349350, sha256: "c44eac58054f9ed7d30cad8e719cc4fa0fbdc40783e6399891ffe8b0b94440cd" },
+    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.21/DellG15Console-win-x64.zip", size: 61943924, sha256: "ce590a30e501deef9af7fd42c5e90ad27190e94900f0b2ba9997fae88013b4c0" },
+    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.21/update-manifest.json" }
   }
 };
 
