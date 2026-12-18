@@ -19,7 +19,7 @@
     <AssemblyVersion>3.6.20.0</AssemblyVersion>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
-    <Product>Dell G 系列控制台</Product>
+    <Product>GConsole</Product>
     <Company>Local</Company>
   </PropertyGroup>
 

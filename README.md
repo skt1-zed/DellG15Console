@@ -1,11 +1,11 @@
-# Dell G 系列控制台 v3.6.20
+# GConsole v3.6.20
 
 [![最新版本](https://img.shields.io/github/v/release/skt1-zed/DellG15Console?label=最新版本&color=3B9EFF)](https://github.com/skt1-zed/DellG15Console/releases/latest)
 [![发布站点](https://img.shields.io/badge/发布站点-在线-3B9EFF)](https://skt1-zed.github.io/DellG15Console/)
 
 [⬇ **下载最新版本**](https://github.com/skt1-zed/DellG15Console/releases/latest) ｜ [🌐 **在线发布站**](https://skt1-zed.github.io/DellG15Console/)
 
-戴尔 G 系列游戏本的本地控制台：实时监控温度 / 功耗 / 占用，切换散热、显卡、充电策略、键盘背光与设备开关。WPF + .NET 8 单文件，离线运行，不装后台服务。
+面向戴尔 G 系列游戏本的轻量本地控制台：实时监控温度 / 功耗 / 占用，切换散热、显卡、充电策略、键盘背光与设备开关。WPF + .NET 8 单文件，离线运行，不装后台服务。
 
 ## 核心特性
 

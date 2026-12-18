@@ -158,7 +158,7 @@ public partial class App : Application
 
         MessageBox.Show(
             "出现未处理的异常，已记录日志：\n" + LogDirectory + "\n\n" + e.Exception.Message,
-            "Dell G 系列控制台",
+            "G 控制台",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
 

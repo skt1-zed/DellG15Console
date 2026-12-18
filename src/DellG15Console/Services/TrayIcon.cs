@@ -62,7 +62,7 @@ public sealed class TrayIcon : IDisposable
     {
         if (_disposed || !_added) return;
 
-        var data = BuildData(NifMessage | NifIcon | NifTip | NifInfo, "Dell G 系列控制台");
+        var data = BuildData(NifMessage | NifIcon | NifTip | NifInfo, "GConsole");
         data.szInfoTitle = title;
         data.szInfo = text;
         data.dwInfoFlags = NiifInfo;

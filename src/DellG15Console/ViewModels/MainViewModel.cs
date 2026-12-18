@@ -422,7 +422,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         private set => Set(ref _modeLabel, value);
     }
 
-    private string _traySummary = "Dell G 系列控制台";
+    private string _traySummary = "GConsole";
 
     /// <summary>托盘悬浮提示：当前模式 + CPU/GPU 温度。</summary>
     public string TraySummaryText
@@ -907,7 +907,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void BuildDiagnostics()
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Dell G 系列控制台 诊断信息");
+        sb.AppendLine("GConsole 诊断信息");
         sb.AppendLine("版本：v" + UpdateService.CurrentVersion);
         sb.AppendLine("时间：" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
         sb.AppendLine("机型：" + Device.Model + " / " + Device.ProductName);

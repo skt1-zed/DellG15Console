@@ -1,4 +1,4 @@
-# Dell G 系列控制台 · 发布站点（GitHub Pages + Releases）
+# GConsole · 发布站点（GitHub Pages + Releases）
 
 公开、长期免费的应用发布下载站：主页由 GitHub Pages 托管，安装包 / 压缩包 / 更新清单作为 Release 附件分发，页面自动读取仓库最新 Release 的版本号、说明与下载链接。
 
@@ -24,7 +24,7 @@ github-site/
    git init
    # .gitignore 至少排除：dist/、bin/、obj/、*.exe、*.zip、SelfTest 产物
    git add .
-   git commit -m "init: Dell G 系列控制台"
+   git commit -m "init: GConsole"
    ```
 
 2. 在 GitHub 新建仓库（公开或私有均可；私有仓库的 Release 附件仅自己可见，对外分享下载请用公开仓库），按页面提示把本地推送上去，或直接用网页端上传源码文件。

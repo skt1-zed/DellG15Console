@@ -1,7 +1,7 @@
 <Window x:Class="DellG15Console.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Dell G 系列控制台"
+        Title="G 控制台"
         Icon="Assets/app.ico"
         Width="1230" Height="840" MinWidth="1060" MinHeight="720"
         WindowStartupLocation="CenterScreen"
@@ -35,7 +35,7 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="G SERIES CONSOLE" FontSize="12.5" FontWeight="SemiBold"
+                            <TextBlock Text="GConsole" FontSize="12.5" FontWeight="SemiBold"
                                        Foreground="{StaticResource TextBrush}" />
                             <TextBlock Text="性能控制台" FontSize="10.5" Foreground="{StaticResource DimBrush}" />
                         </StackPanel>

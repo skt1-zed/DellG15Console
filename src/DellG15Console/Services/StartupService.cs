@@ -122,7 +122,7 @@ public static class StartupService
 <?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Dell G 系列控制台：登录时自动启动（后台监控）</Description>
+    <Description>GConsole：登录时自动启动（后台监控）</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>
