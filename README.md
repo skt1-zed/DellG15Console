@@ -1,4 +1,4 @@
-# GConsole v3.6.21
+# GConsole v3.6.22
 
 [![最新版本](https://img.shields.io/github/v/release/skt1-zed/DellG15Console?label=最新版本&color=3B9EFF)](https://github.com/skt1-zed/DellG15Console/releases/latest)
 [![发布站点](https://img.shields.io/badge/发布站点-在线-3B9EFF)](https://skt1-zed.github.io/DellG15Console/)
@@ -27,7 +27,7 @@
 ## 安装运行
 
 1. 在 [Releases](https://github.com/skt1-zed/DellG15Console/releases/latest) 下载 `DellG15Console.exe`（或 `DellG15Console-win-x64.zip` 解压后运行）。
-2. 双击启动；程序请求管理员权限（读取传感器、写 BIOS 属性需要）。拒绝提权时进入只读模式，监测照常显示，写操作置灰。
+2. 双击启动；程序请求管理员权限（读取传感器、写 BIOS 属性需要）。拒绝提权时进入只读模式，CPU 温度/功耗/实时频率可能受限，写操作置灰。
 3. 系统要求：Windows 10 / 11 x64；自包含部署，目标机无需安装 .NET 运行时。
 
 ## 适用机型与限制
