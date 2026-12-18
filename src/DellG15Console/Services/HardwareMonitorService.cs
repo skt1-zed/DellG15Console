@@ -201,6 +201,9 @@ public sealed class HardwareMonitorService : IDisposable
                   ?? gpus.FirstOrDefault();
 
             var cpuTemp = PickCpuTemperature(cpu);
+            // LHM 挂上但温度通道未出值（常见于未提权、内核驱动未加载）时，再退化一次 ACPI 热区；
+            // 与 _computer=null 分支同源，避免"硬件树在但温度空"的机型彻底拿不到温度。
+            if (double.IsNaN(cpuTemp)) cpuTemp = ReadAcpiCpuTemp();
             var cpuPower = PickPower(cpu);
             var cpuLoad = PickLoad(cpu, "CPU Total");
             var cpuClock = PickCpuClockGhz(cpu);
