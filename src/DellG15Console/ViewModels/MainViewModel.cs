@@ -757,7 +757,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 // 未提权时 LHM 内核驱动未加载，CPU 温度/功耗/实时时钟通道可能为空；
                 // 这里明确标注原因，避免界面只留下 "--" 被误判为读数故障。
                 if (!IsAdministrator)
-                    status += " · 未以管理员身份运行，CPU 温度/功耗/频率可能暂不可用";
+                    status += " · 未以管理员身份运行，CPU 温度/封装功耗可能暂不可用";
                 StatusLine = status;
             }
             else
@@ -962,7 +962,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
         sb.AppendLine("  硬件层就绪：" + _monitor.IsHardwareLayerReady);
         if (!IsAdministrator)
-            sb.AppendLine("  权限提示：未以管理员身份运行，CPU 温度/功耗/实时频率可能无读数");
+            sb.AppendLine("  权限提示：未以管理员身份运行，CPU 温度/封装功耗可能无读数；频率/占用由系统性能计数器估算");
         sb.AppendLine("  分项耗时：" + _monitor.TimingText);
         sb.AppendLine("  曲线缺拍：" + Sensors.TempDropText);
         sb.AppendLine("  越限 / 降频事件：");
