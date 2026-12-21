@@ -96,11 +96,23 @@
                             </StackPanel>
                         </Grid>
 
-                        <!-- 曲线 -->
+                        <!-- 曲线：可切换温度 / 功耗 / 占用 / 频率 / 风扇 -->
                         <StackPanel Grid.Column="2" Width="250">
-                            <TextBlock Text="温度 · 最近 90 秒" Style="{StaticResource Label}" HorizontalAlignment="Right" />
+                            <ItemsControl ItemsSource="{Binding Hub.CpuMetrics}" HorizontalAlignment="Right" Margin="0,0,0,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource Chip}" Command="{Binding SelectCommand}"
+                                                FontSize="11" Padding="7,2" Margin="0,0,5,0" Content="{Binding Label}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                             <Border Height="64" Margin="0,6,0,0" CornerRadius="8" Background="{StaticResource InsetBrush}">
-                                <controls:Sparkline Values="{Binding Hub.CpuSeries}" Height="64" Margin="6,8"
+                                <controls:Sparkline Values="{Binding Hub.CpuActiveSeries}" Height="64" Margin="6,8"
                                                     Stroke="{StaticResource AccentBrush}" StrokeThickness="2" />
                             </Border>
                         </StackPanel>
@@ -180,9 +192,21 @@
                     </Grid>
 
                     <StackPanel Grid.Column="2" Width="250">
-                        <TextBlock Text="温度 · 最近 90 秒" Style="{StaticResource Label}" HorizontalAlignment="Right" />
+                        <ItemsControl ItemsSource="{Binding Hub.GpuMetrics}" HorizontalAlignment="Right" Margin="0,0,0,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource Chip}" Command="{Binding SelectCommand}"
+                                            FontSize="11" Padding="7,2" Margin="0,0,5,0" Content="{Binding Label}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <Border Height="64" Margin="0,6,0,0" CornerRadius="8" Background="{StaticResource InsetBrush}">
-                            <controls:Sparkline Values="{Binding Hub.GpuSeries}" Height="64" Margin="6,8"
+                            <controls:Sparkline Values="{Binding Hub.GpuActiveSeries}" Height="64" Margin="6,8"
                                                 Stroke="{StaticResource GoodBrush}" StrokeThickness="2" />
                         </Border>
                     </StackPanel>
