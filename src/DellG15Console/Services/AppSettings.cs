@@ -42,6 +42,27 @@ public sealed class AppSettings
     /// <summary>窗口是否置顶。</summary>
     public bool IsTopmost { get; set; }
 
+    /// <summary>录屏：选中的分辨率档位 key（source/fhd/hd）。</summary>
+    public string RecorderResolutionKey { get; set; } = "source";
+
+    /// <summary>录屏：帧率（fps）。</summary>
+    public int RecorderFps { get; set; } = 30;
+
+    /// <summary>录屏：编码质量档 key（high/balanced/low）。</summary>
+    public string RecorderQuality { get; set; } = "balanced";
+
+    /// <summary>录屏：采集范围模式（fullscreen/region）。</summary>
+    public string RecorderMode { get; set; } = "fullscreen";
+
+    /// <summary>录屏：区域矩形（物理像素，左上角坐标 + 宽高）。宽高为 0 表示未框选。</summary>
+    public int RecorderRegionX { get; set; }
+    public int RecorderRegionY { get; set; }
+    public int RecorderRegionW { get; set; }
+    public int RecorderRegionH { get; set; }
+
+    /// <summary>录屏：输出目录（空表示桌面）。</summary>
+    public string RecorderOutputDir { get; set; } = "";
+
     /// <summary>是否自动跟随固件里的散热档位。</summary>
     public bool FollowExternal { get; set; }
 
@@ -84,6 +105,16 @@ public sealed class AppSettings
         loaded.LightingAutoProfile ??= "";
         loaded.UpdateManifestUrl ??= "";
         loaded.LastNavKey ??= "";
+        loaded.RecorderResolutionKey ??= "source";
+        loaded.RecorderQuality ??= "balanced";
+        loaded.RecorderMode ??= "fullscreen";
+        loaded.RecorderOutputDir ??= "";
+        if (loaded.RecorderMode is not ("fullscreen" or "region")) loaded.RecorderMode = "fullscreen";
+        if (loaded.RecorderRegionW is < 0 or > 7680) loaded.RecorderRegionW = 0;
+        if (loaded.RecorderRegionH is < 0 or > 4320) loaded.RecorderRegionH = 0;
+        if (loaded.RecorderRegionX < 0) loaded.RecorderRegionX = 0;
+        if (loaded.RecorderRegionY < 0) loaded.RecorderRegionY = 0;
+        if (loaded.RecorderFps is < 1 or > 120) loaded.RecorderFps = 30;
 
         // 间隔给了 0 / 负值或越界值时回落到默认 1 秒，避免定时器拿到非法间隔
         if (loaded.IntervalMs is < 200 or > 10000) loaded.IntervalMs = 1000;
