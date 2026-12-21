@@ -41,12 +41,10 @@ public static class SystemInventoryProvider
         }
 
         // ---------------- 处理器（只列型号） ----------------
-        foreach (var row in Wmi.Query("SELECT Name FROM Win32_Processor"))
+        // 型号读注册表，避开 Win32_Processor 这个单次约 1 秒的慢 WMI 类
+        var cpuName = ReadCpuNameFromRegistry();
+        if (cpuName.Length > 0)
         {
-            // 名称尾部的 "@ 2.60GHz" 多余，去掉
-            var cpuName = Regex.Replace(row.GetString("Name"), @"\s*@\s*[\d.]+\s*GHz", "", RegexOptions.IgnoreCase).Trim();
-            if (cpuName.Length == 0) continue;
-
             items.Add(new InventoryItem { Group = "处理器", Label = "型号", Value = cpuName });
         }
 
@@ -338,5 +336,24 @@ public static class SystemInventoryProvider
         }
 
         return items;
+    }
+
+    /// <summary>从注册表读处理器名称（去掉尾部 @GHz）；读不到返回空串。</summary>
+    private static string ReadCpuNameFromRegistry()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                @"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
+            var name = (key?.GetValue("ProcessorNameString") as string)?.Trim();
+            if (string.IsNullOrWhiteSpace(name)) return "";
+
+            // 名称尾部的 "@ 2.60GHz" 多余，去掉
+            return Regex.Replace(name, @"\s*@\s*[\d.]+\s*GHz", "", RegexOptions.IgnoreCase).Trim();
+        }
+        catch
+        {
+            return "";
+        }
     }
 }
