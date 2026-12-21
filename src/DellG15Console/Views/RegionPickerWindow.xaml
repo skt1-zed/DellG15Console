@@ -1,0 +1,30 @@
+<Window x:Class="DellG15Console.Views.RegionPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        Background="#A6000000"
+        AllowsTransparency="False"
+        Topmost="True"
+        ShowInTaskbar="False"
+        Cursor="Cross"
+        KeyDown="OnKeyDown"
+        MouseDown="OnMouseDown"
+        MouseMove="OnMouseMove"
+        MouseUp="OnMouseUp">
+
+    <Canvas x:Name="Root" Background="Transparent">
+        <Rectangle x:Name="Selection" Stroke="#3B9EFF" StrokeThickness="1.5"
+                   Fill="#223B9EFF" Visibility="Collapsed" Canvas.ZIndex="10" />
+
+        <Border Canvas.Top="18" Canvas.Left="0" Width="600" HorizontalAlignment="Center"
+                Background="#CC181C22" CornerRadius="10" Padding="16,10">
+            <TextBlock x:Name="HintText" Text="拖拽框选录制区域，松开确认；右键或按 Esc 取消"
+                       Foreground="#F2F5F9" FontSize="13" HorizontalAlignment="Center" />
+        </Border>
+
+        <Border x:Name="SizeBadge" Canvas.Top="60" Canvas.Left="0" HorizontalAlignment="Center"
+                Background="#CC3B9EFF" CornerRadius="8" Padding="10,5" Visibility="Collapsed">
+            <TextBlock x:Name="SizeText" Foreground="White" FontSize="12" />
+        </Border>
+    </Canvas>
+</Window>
