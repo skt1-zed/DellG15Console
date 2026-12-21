@@ -335,21 +335,21 @@
 /* ===== 仓库配置：把下面两项改成你的 GitHub 用户名与仓库名 ===== */
 const REPO = { owner: "skt1-zed", repo: "DellG15Console" };
 
-/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.6.23 一致 ===== */
+/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.6.24 一致 ===== */
 const FALLBACK = {
   current: {
-    version: "3.6.23",
+    version: "3.6.24",
     date: "2026-12-21",
-    title: "曲线指标切换 · 灯效扩展 · 亮度调节",
+    title: "CPU 频率/占用非提权兜底",
     machine: "Dell G 系列",
     stack: "WPF · .NET 8 · 单文件自包含 · Windows x64",
     notes: [
-      "概览曲线可切换温度/功耗/占用/频率/风扇，越限与降频迹象事件写入诊断回看。",
-      "新增多种灯效预设与全分区同色，外设页增加屏幕亮度调节与分辨率/刷新率只读展示。"
+      "未以管理员身份运行时，CPU 频率与占用率由系统性能计数器（WMI 处理器性能类）兜底显示，不再留空。",
+      "CPU 温度/封装功耗在非提权下无公开通道，保持无读数并在状态栏与诊断中标注。"
     ],
-    exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.23/DellG15Console.exe", size: 67354087, sha256: "309d7f40c092062edc26b82f14ca8eadf0d5e5a5cfb38f8527cd9836f085cfdd" },
-    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.23/DellG15Console-win-x64.zip", size: 61947801, sha256: "22183cba704f0a1cb9992bd606a42bd8845acd61dd0adf08d60615dd39f86abd" },
-    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.23/update-manifest.json" }
+    exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.24/DellG15Console.exe", size: 67354514, sha256: "db71a58546fe8e2b005ed1ad801f7c1cf27c51a26f09478f0e501c6baef4fe5e" },
+    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.24/DellG15Console-win-x64.zip", size: 61948022, sha256: "4f477d12e059c67147b260d34508e70b74f6510d27b3f9d25d4ac638f4c9f974" },
+    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.24/update-manifest.json" }
   }
 };
 
