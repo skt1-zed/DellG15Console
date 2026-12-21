@@ -300,8 +300,8 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         new("hevc", "H.265（更小体积）", "同等画质文件更小，编码占用略高；部分旧设备与平台兼容性一般，本机不支持时自动改用 H.264。",
             encoderChain: new[] { "hevc_nvenc", "hevc_amf", "hevc_mf" },
             select: opt => Select(Codecs, opt)),
-        new("x264", "软件编码（x264）", "纯 CPU 编码，不依赖显卡/核显硬编，兼容稳定；CPU 占用相对更高。",
-            encoderChain: new[] { "libx264" },
+        new("av1", "AV1（高压缩率）", "同等画质体积更小，压缩率高；需要较新显卡硬编支持，本机不支持时自动回退 H.264。",
+            encoderChain: new[] { "av1_nvenc", "av1_amf" },
             select: opt => Select(Codecs, opt))
     };
 
@@ -380,9 +380,9 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         var resolution = SelectedResolution;
         var fps = SelectedFps.Numeric;
 
-        // 所选格式的编码器链；H.265 硬编全不可用时，追加 H.264 硬编链兜底
+        // 所选格式的编码器链；H.265 / AV1 硬编全不可用时，追加 H.264 硬编链兜底
         var chain = codec.EncoderChain.ToList();
-        if (codec.Key == "hevc")
+        if (codec.Key is "hevc" or "av1")
             chain.AddRange(new[] { "h264_nvenc", "h264_amf", "h264_mf" });
 
         string? lastError = null;
@@ -581,6 +581,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     {
         "h264_nvenc" or "h264_amf" or "h264_mf" => "H.264",
         "hevc_nvenc" or "hevc_amf" or "hevc_mf" => "H.265",
+        "av1_nvenc" or "av1_amf" => "AV1",
         "libx264" => "H.264 软件编码",
         _ => encoder
     };
