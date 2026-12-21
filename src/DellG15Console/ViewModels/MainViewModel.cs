@@ -36,6 +36,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly HardwareMonitorService _monitor = new();
     private readonly DellThermalControl _thermal = new();
     private readonly GKeyHotkey _hotkey = new();
+    private readonly ScreenRecorderService _recorder = new();
     private Action? _hotkeyStatusChanged;
     private readonly Dictionary<string, object> _pages = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _timer;
@@ -84,6 +85,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             new("overview", "概览", "温度 · 风扇 · 功耗"),
             new("performance", "性能", "热策略 · 显卡模式"),
+            new("recorder", "录屏", "画面录制 · H.264"),
             new("battery", "电池", "充电策略 · 健康度"),
             new("devices", "外设", "背光 · 设备开关"),
             new("system", "系统信息", "硬件清单"),
@@ -239,7 +241,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         Lighting = new KeyboardLightingViewModel(_bios);
 
-        var devices = new DevicesViewModel(Keyboard, TimeoutAc, TimeoutBatt, Lighting, new DisplayViewModel(), switches,
+        var devices = new DevicesViewModel(Keyboard, TimeoutAc, TimeoutBatt, Lighting, switches,
             "背光档位与超时都由 BIOS 保存，重装系统也不会丢。");
 
         Settings = new SettingsViewModel();
@@ -278,6 +280,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         _pages["overview"] = new OverviewViewModel(Sensors, Device, _memory, Thermal);
         _pages["performance"] = performance;
+        _pages["recorder"] = new RecorderViewModel(_recorder);
         _pages["battery"] = new BatteryViewModel(BatterySet, Sensors);
         _pages["devices"] = devices;
         _pages["system"] = new SystemViewModel(Inventory, Machine);
@@ -296,7 +299,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            // Ctrl+1~6 快捷键：参数是页面 key
+            // Ctrl+1~7 快捷键：参数是页面 key
             if (p is string key)
             {
                 var target = NavItems.FirstOrDefault(n => string.Equals(n.Key, key, StringComparison.OrdinalIgnoreCase));
@@ -991,8 +994,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         sb.AppendLine("  自定义风扇曲线 / 占空比直写：未发现对应写入接口");
         sb.AppendLine("  功耗墙 / TDP 档位：未发现对应写入接口");
         sb.AppendLine("  EC 寄存器直写：未开放访问通道");
-        sb.AppendLine("  屏幕亮度：root\\WMI WmiMonitorBrightnessMethods（WmiSetBrightness）");
-        sb.AppendLine("  刷新率 / 分辨率：Win32_VideoController 只读展示");
 
         sb.AppendLine();
         sb.AppendLine("[传感器清单]");
@@ -1080,5 +1081,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _hotkey.Dispose();
         _monitor.Dispose();
         _thermal.Dispose();
+        _recorder.Dispose();
     }
 }
