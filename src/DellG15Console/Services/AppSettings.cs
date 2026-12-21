@@ -66,6 +66,15 @@ public sealed class AppSettings
     /// <summary>录屏：输出目录（空表示桌面）。</summary>
     public string RecorderOutputDir { get; set; } = "";
 
+    /// <summary>录屏：音频来源（mute=静音 / system=仅系统声 / mic=仅麦克风 / systemmic=系统声+麦克风）。</summary>
+    public string RecorderAudioMode { get; set; } = "systemmic";
+
+    /// <summary>录屏：系统声音量（0-100）。</summary>
+    public int RecorderSystemVol { get; set; } = 80;
+
+    /// <summary>录屏：麦克风音量（0-100）。</summary>
+    public int RecorderMicVol { get; set; } = 80;
+
     /// <summary>是否自动跟随固件里的散热档位。</summary>
     public bool FollowExternal { get; set; }
 
@@ -113,6 +122,10 @@ public sealed class AppSettings
         loaded.RecorderCodecKey ??= "h264";
         loaded.RecorderMode ??= "fullscreen";
         loaded.RecorderOutputDir ??= "";
+        loaded.RecorderAudioMode ??= "systemmic";
+        if (loaded.RecorderAudioMode is not ("mute" or "system" or "mic" or "systemmic")) loaded.RecorderAudioMode = "systemmic";
+        if (loaded.RecorderSystemVol is < 0 or > 100) loaded.RecorderSystemVol = 80;
+        if (loaded.RecorderMicVol is < 0 or > 100) loaded.RecorderMicVol = 80;
         if (loaded.RecorderCodecKey is not ("h264" or "hevc" or "av1")) loaded.RecorderCodecKey = "h264";
         if (loaded.RecorderMode is not ("fullscreen" or "region")) loaded.RecorderMode = "fullscreen";
         if (loaded.RecorderRegionW is < 0 or > 7680) loaded.RecorderRegionW = 0;
