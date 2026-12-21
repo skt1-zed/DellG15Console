@@ -92,6 +92,23 @@ public sealed class BiosAttributeInfo
     public int MaxValue { get; init; }
 }
 
+/// <summary>一次可观察到的越限 / 降频迹象事件，写入诊断包供回看。</summary>
+public sealed class SensorEvent
+{
+    public DateTime Time { get; init; } = DateTime.Now;
+
+    /// <summary>设备：CPU / GPU。</summary>
+    public string Device { get; init; } = "";
+
+    /// <summary>类型：高温 / 过热 / 降频迹象。</summary>
+    public string Kind { get; init; } = "";
+
+    /// <summary>触发时的读数描述，如 "92.4 °C"。</summary>
+    public string Detail { get; init; } = "";
+
+    public string TimeText => Time.ToString("HH:mm:ss");
+}
+
 /// <summary>单条内存信息（来自 Win32_PhysicalMemory）。</summary>
 public sealed class MemoryModuleInfo
 {
