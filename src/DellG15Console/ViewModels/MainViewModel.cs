@@ -122,12 +122,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _bios,
             "显卡输出模式",
             "BIOS 属性 HybridGraphics：混合输出走核显转发，关闭后为独显直连",
-            "独显直连能减少延迟、提升游戏帧率，但更耗电；切换需要重启，个别机型首次进系统会闪屏一次，属正常。",
+            "切换需重启一次才生效，重启后外接显示器通常也由独显直出；独显直连更耗电、续航变短，日常办公建议混合输出。个别机型首次进系统闪屏一次属正常。",
             new[] { "HybridGraphics", "GpuSwitching" },
             new (string, string, string)[]
             {
-                ("Enabled", "混合输出", "核显负责输出，省电，适合日常"),
-                ("Disabled", "独显直连", "独显直接驱动屏幕，游戏帧率更稳")
+                ("Enabled", "混合输出", "核显负责输出，省电、续航更长，适合日常办公"),
+                ("Disabled", "独显直连", "独显直接驱动屏幕，降低延迟、游戏帧率更稳；切换后需重启生效")
             },
             requiresRebootByDesign: true);
 
@@ -239,7 +239,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         Lighting = new KeyboardLightingViewModel(_bios);
 
-        var devices = new DevicesViewModel(Keyboard, TimeoutAc, TimeoutBatt, Lighting, switches,
+        var devices = new DevicesViewModel(Keyboard, TimeoutAc, TimeoutBatt, Lighting, new DisplayViewModel(), switches,
             "背光档位与超时都由 BIOS 保存，重装系统也不会丢。");
 
         Settings = new SettingsViewModel();
@@ -965,6 +965,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             sb.AppendLine("  权限提示：未以管理员身份运行，CPU 温度/功耗/实时频率可能无读数");
         sb.AppendLine("  分项耗时：" + _monitor.TimingText);
         sb.AppendLine("  曲线缺拍：" + Sensors.TempDropText);
+        sb.AppendLine("  越限 / 降频事件：");
+        sb.AppendLine(Sensors.EventText);
 
         sb.AppendLine();
         sb.AppendLine("[偏好与能力]");
@@ -980,6 +982,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             sb.AppendLine($"    {check.Name}: {check.State}（{(check.Ok ? "可用" : "未探测或不可用")}）");
         }
+
+        sb.AppendLine();
+        sb.AppendLine("[通道可行性探测]");
+        sb.AppendLine("  AWCC 方法：仅 Thermal_Information（温度/转速/占空比读取）与 Thermal_Control（四档换档）");
+        sb.AppendLine("  自定义风扇曲线 / 占空比直写：未发现对应写入接口");
+        sb.AppendLine("  功耗墙 / TDP 档位：未发现对应写入接口");
+        sb.AppendLine("  EC 寄存器直写：未开放访问通道");
+        sb.AppendLine("  屏幕亮度：root\\WMI WmiMonitorBrightnessMethods（WmiSetBrightness）");
+        sb.AppendLine("  刷新率 / 分辨率：Win32_VideoController 只读展示");
 
         sb.AppendLine();
         sb.AppendLine("[传感器清单]");
