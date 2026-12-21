@@ -272,13 +272,13 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
     private List<RecorderOption> BuildQualities() => new()
     {
-        new("high", "高质量", "显卡硬编优先、高码率，画面最清晰，适合留存演示素材。",
+        new("high", "高画质", "画面最清晰，文件体积较大，适合留存演示素材。",
             encoderChain: new[] { "h264_nvenc", "h264_amf", "h264_mf" }, bitrateKbps: 12000, nvencPreset: "p6",
             select: opt => Select(Qualities, opt)),
-        new("balanced", "均衡", "系统硬编、中等码率，清晰度与占用平衡，日常录制推荐。",
+        new("balanced", "标准画质", "清晰度与体积平衡，日常录制推荐。",
             encoderChain: new[] { "h264_mf", "h264_nvenc", "h264_amf" }, bitrateKbps: 6000, nvencPreset: "p5",
             select: opt => Select(Qualities, opt)),
-        new("low", "低占用", "硬编低码率，降低资源占用，适合长时间后台录制。",
+        new("low", "流畅省电", "降低资源占用，适合长时间后台录制。",
             encoderChain: new[] { "h264_mf", "h264_nvenc" }, bitrateKbps: 4000, nvencPreset: "p4",
             select: opt => Select(Qualities, opt))
     };
@@ -551,10 +551,8 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
     private static string EncoderDisplayName(string encoder) => encoder switch
     {
-        "h264_nvenc" => "NVIDIA NVENC",
-        "h264_amf" => "AMD AMF",
-        "h264_mf" => "系统硬编 (MF)",
-        _ => encoder
+        "h264_nvenc" or "h264_amf" or "h264_mf" => "硬件加速编码",
+        _ => "软件编码"
     };
 
     private static string ResolveFfmpeg()
