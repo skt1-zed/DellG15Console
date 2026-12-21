@@ -161,7 +161,6 @@ public sealed class DevicesViewModel : ObservableObject
         BiosControlViewModel timeoutAc,
         BiosControlViewModel timeoutBatt,
         KeyboardLightingViewModel lighting,
-        DisplayViewModel display,
         IReadOnlyList<BiosControlViewModel> switches,
         string keyboardHint)
     {
@@ -169,7 +168,6 @@ public sealed class DevicesViewModel : ObservableObject
         TimeoutAc = timeoutAc;
         TimeoutBatt = timeoutBatt;
         Lighting = lighting;
-        Display = display;
         KeyboardHint = keyboardHint;
 
         foreach (var item in switches) Switches.Add(item);
@@ -181,9 +179,6 @@ public sealed class DevicesViewModel : ObservableObject
 
     /// <summary>键盘灯光：自动识别单色/多区彩色，彩色机型才展开分区与灯效。</summary>
     public KeyboardLightingViewModel Lighting { get; }
-
-    /// <summary>显示快捷：亮度调节 + 分辨率 / 刷新率只读。</summary>
-    public DisplayViewModel Display { get; }
 
     public string KeyboardHint { get; }
     public ObservableCollection<BiosControlViewModel> Switches { get; } = new();
