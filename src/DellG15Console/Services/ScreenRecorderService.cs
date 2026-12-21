@@ -259,7 +259,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     public string OutputDirText
     {
         get => string.IsNullOrWhiteSpace(_outputDir)
-            ? Environment.GetFolderPath(Environment.SpecialFolder.Desktop)
+            ? DefaultVideoDir()
             : _outputDir;
     }
 
@@ -553,10 +553,13 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     private static bool WavReady(string path) =>
         File.Exists(path) && new FileInfo(path).Length > 44;
 
+    private static string DefaultVideoDir() =>
+        Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+
     private string ResolveOutputDir()
     {
         if (string.IsNullOrWhiteSpace(_outputDir))
-            return Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+            return DefaultVideoDir();
         try
         {
             Directory.CreateDirectory(_outputDir);
@@ -564,7 +567,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         }
         catch
         {
-            return Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+            return DefaultVideoDir();
         }
     }
 
