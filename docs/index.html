@@ -335,21 +335,22 @@
 /* ===== 仓库配置：把下面两项改成你的 GitHub 用户名与仓库名 ===== */
 const REPO = { owner: "skt1-zed", repo: "DellG15Console" };
 
-/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.6.25 一致 ===== */
+/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.6.26 一致 ===== */
 const FALLBACK = {
   current: {
-    version: "3.6.25",
+    version: "3.6.26",
     date: "2026-12-21",
-    title: "默认首页改为概览",
+    title: "首屏读数提速",
     machine: "Dell G 系列",
     stack: "WPF · .NET 8 · 单文件自包含 · Windows x64",
     notes: [
-      "启动后默认进入概览页，不再恢复上次停留的页面。",
+      "硬件层在后台提前预热建树，进入应用后更快出读数。",
+      "兜底链路移除单次约 1 秒的处理器 WMI 查询，基频改读注册表。",
       "其余功能与机型适配保持不变。"
     ],
-    exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.25/DellG15Console.exe", size: 67354509, sha256: "c20868454bc0ded2f9e017adc0470b5ba6d323fee8219f1de2a77aeab6a0a41d" },
-    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.25/DellG15Console-win-x64.zip", size: 61948081, sha256: "0d01f1602132d7389d884e00664f90d7309f4e69886508c34f1f18699b23faea" },
-    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.25/update-manifest.json" }
+    exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.26/DellG15Console.exe", size: 67354796, sha256: "31c8777e129595280e9ef871bafa2de464a38f381d88a83d464af8b9af1667a4" },
+    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.26/DellG15Console-win-x64.zip", size: 61948323, sha256: "b4e8733d81920b0af20adf69d6efafce4f5d49160ad4aa8bb68d3270f07f7d88" },
+    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.26/update-manifest.json" }
   }
 };
 
