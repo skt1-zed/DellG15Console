@@ -283,9 +283,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _pages["system"] = new SystemViewModel(Inventory, Machine);
         _pages["settings"] = Settings;
 
-        var savedNav = AppSettings.Current.LastNavKey;
+        // 启动默认落在概览页（不再恢复上次停留的页面）；命令行 --page 会在构造后再跳转到指定页
         var startNav = NavItems.FirstOrDefault(n =>
-            string.Equals(n.Key, savedNav, StringComparison.OrdinalIgnoreCase)) ?? NavItems[0];
+            string.Equals(n.Key, "overview", StringComparison.OrdinalIgnoreCase)) ?? NavItems[0];
         CurrentNav = startNav;
 
         NavigateCommand = new RelayCommand(p =>
