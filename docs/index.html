@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -222,7 +222,14 @@
         <span class="feat-emoji">🖥️</span>
         <div class="feat-body">
           <h4>设备与系统</h4>
-          <p>摄像头 / 麦克风 / 网卡 / 蓝牙 / 扬声器开关直达，屏幕亮度可调、分辨率与刷新率只读展示；整机、处理器、图形、内存、存储分组清单，附能力兼容探测结果。</p>
+          <p>摄像头 / 麦克风 / 网卡 / 蓝牙 / 扬声器开关直达；整机、处理器、图形、内存、存储分组清单，附能力兼容探测结果。</p>
+        </div>
+      </div>
+      <div class="feat-item">
+        <span class="feat-emoji">🎥</span>
+        <div class="feat-body">
+          <h4>内置录屏</h4>
+          <p>支持全屏与区域框选采集，保存目录可自定义；优先调用显卡硬编（NVENC / AMF / 系统 MF），编码占用低于 CPU 软编，输出 MP4。</p>
         </div>
       </div>
     </div>
@@ -335,22 +342,23 @@
 /* ===== 仓库配置：把下面两项改成你的 GitHub 用户名与仓库名 ===== */
 const REPO = { owner: "skt1-zed", repo: "DellG15Console" };
 
-/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.6.26 一致 ===== */
+/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.6.27 一致 ===== */
 const FALLBACK = {
   current: {
-    version: "3.6.26",
+    version: "3.6.27",
     date: "2026-12-21",
-    title: "首屏读数提速",
+    title: "录屏增强：区域框选与自选目录",
     machine: "Dell G 系列",
     stack: "WPF · .NET 8 · 单文件自包含 · Windows x64",
     notes: [
-      "硬件层在后台提前预热建树，进入应用后更快出读数。",
-      "兜底链路移除单次约 1 秒的处理器 WMI 查询，基频改读注册表。",
-      "其余功能与机型适配保持不变。"
+      "录屏支持全屏与区域框选两种采集范围。",
+      "保存目录可自定义，选择与偏好自动记忆。",
+      "内置编码器随包分发，开箱即可录屏。",
+      "移除屏幕亮度调节入口。"
     ],
-    exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.26/DellG15Console.exe", size: 67354796, sha256: "31c8777e129595280e9ef871bafa2de464a38f381d88a83d464af8b9af1667a4" },
-    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.26/DellG15Console-win-x64.zip", size: 61948323, sha256: "b4e8733d81920b0af20adf69d6efafce4f5d49160ad4aa8bb68d3270f07f7d88" },
-    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.26/update-manifest.json" }
+    exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.27/DellG15Console.exe", size: 78234978, sha256: "8d54cd7955a9e6f58704da36c169de689eca302e65c5c3b2508c47cbd134fd02" },
+    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.27/DellG15Console-win-x64.zip", size: 84040004, sha256: "bfcf8425e4eb8d2b7bfb6ee13316b3fe008cdcc8b693ec9bdd0b467470e29095" },
+    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.27/update-manifest.json" }
   }
 };
 
