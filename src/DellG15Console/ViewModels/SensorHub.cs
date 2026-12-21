@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Windows.Input;
 using DellG15Console.Models;
 
 namespace DellG15Console.ViewModels;
@@ -17,11 +19,26 @@ public sealed class SensorHub : ObservableObject
     private const double CpuWarnAt = 85, CpuHotAt = 90;
     private const double GpuWarnAt = 80, GpuHotAt = 85;
 
-    private readonly Queue<double> _cpuTemp = new();
-    private readonly Queue<double> _gpuTemp = new();
+    // 历史曲线指标：温度 / 功耗 / 占用 / 频率 / 风扇。
+    public static readonly IReadOnlyList<(string Key, string Label)> Metrics = new[]
+    {
+        ("temp", "温度"),
+        ("power", "功耗"),
+        ("load", "占用"),
+        ("clock", "频率"),
+        ("fan", "风扇")
+    };
 
-    private double[] _cpuSeries = Array.Empty<double>();
-    private double[] _gpuSeries = Array.Empty<double>();
+    private readonly Dictionary<string, Queue<double>> _cpuQueues = new();
+    private readonly Dictionary<string, Queue<double>> _gpuQueues = new();
+
+    private string _cpuMetric = "temp";
+    private string _gpuMetric = "temp";
+
+    // 越限事件：只保留最近若干条，供诊断包回看。
+    private const int MaxEvents = 30;
+    private readonly ObservableCollection<SensorEvent> _events = new();
+    private bool _cpuWarnLogged, _cpuHotLogged, _gpuWarnLogged, _gpuHotLogged;
 
     // 曲线上"上一拍的真实值"和"缺读数次数"：
     // 温度读不到时不能往曲线里塞 0（那会画出一条假的下坠），只能沿用上一拍并在诊断里计数。
@@ -112,8 +129,59 @@ public sealed class SensorHub : ObservableObject
     public bool CpuTempLost { get => _cpuTempLost; private set => Set(ref _cpuTempLost, value); }
     public bool GpuTempLost { get => _gpuTempLost; private set => Set(ref _gpuTempLost, value); }
 
-    public double[] CpuSeries { get => _cpuSeries; private set => Set(ref _cpuSeries, value); }
-    public double[] GpuSeries { get => _gpuSeries; private set => Set(ref _gpuSeries, value); }
+    /// <summary>概览曲线可切换的指标选项（CPU 一路、GPU 一路）。</summary>
+    public ObservableCollection<MetricOption> CpuMetrics { get; } = new();
+    public ObservableCollection<MetricOption> GpuMetrics { get; } = new();
+
+    /// <summary>当前选中指标对应的历史序列，喂给概览 Sparkline。</summary>
+    public double[] CpuActiveSeries => ActiveSeries(_cpuQueues, _cpuMetric);
+    public double[] GpuActiveSeries => ActiveSeries(_gpuQueues, _gpuMetric);
+
+    /// <summary>性能页固定展示用：风扇转速 / 功耗历史序列。</summary>
+    public double[] CpuFanSeries => ActiveSeries(_cpuQueues, "fan");
+    public double[] GpuFanSeries => ActiveSeries(_gpuQueues, "fan");
+    public double[] CpuPowerSeries => ActiveSeries(_cpuQueues, "power");
+    public double[] GpuPowerSeries => ActiveSeries(_gpuQueues, "power");
+
+    /// <summary>最近越限 / 降频迹象事件（诊断包回看）。</summary>
+    public IReadOnlyList<SensorEvent> Events => _events;
+
+    /// <summary>诊断用：事件清单文本。</summary>
+    public string EventText =>
+        _events.Count == 0
+            ? "  无越限事件记录"
+            : string.Join(Environment.NewLine, _events.Select(e => $"  {e.TimeText} {e.Device} {e.Kind} {e.Detail}"));
+
+    public SensorHub()
+    {
+        foreach (var (key, label) in Metrics)
+        {
+            CpuMetrics.Add(new MetricOption(key, label, k => SelectMetric("cpu", k)));
+            GpuMetrics.Add(new MetricOption(key, label, k => SelectMetric("gpu", k)));
+        }
+
+        RefreshMetricSelection();
+    }
+
+    private void SelectMetric(string which, string key)
+    {
+        if (which == "cpu") _cpuMetric = key; else _gpuMetric = key;
+        RefreshMetricSelection();
+        OnPropertyChanged(nameof(CpuActiveSeries));
+        OnPropertyChanged(nameof(GpuActiveSeries));
+    }
+
+    private void RefreshMetricSelection()
+    {
+        foreach (var m in CpuMetrics) m.IsSelected = m.Key == _cpuMetric;
+        foreach (var m in GpuMetrics) m.IsSelected = m.Key == _gpuMetric;
+    }
+
+    private static double[] ActiveSeries(Dictionary<string, Queue<double>> queues, string metric)
+    {
+        queues.TryGetValue(metric, out var queue);
+        return queue?.ToArray() ?? Array.Empty<double>();
+    }
 
     public void Apply(SensorSnapshot snapshot, double sampleMs)
     {
@@ -148,10 +216,25 @@ public sealed class SensorHub : ObservableObject
         OnPropertyChanged(nameof(CpuAlertText));
         OnPropertyChanged(nameof(GpuAlertText));
 
-        PushTemperature(_cpuTemp, snapshot.CpuTempC, ref _cpuLastValid, ref _cpuTempDropped, ref _cpuLostStreak);
-        PushTemperature(_gpuTemp, snapshot.GpuTempC, ref _gpuLastValid, ref _gpuTempDropped, ref _gpuLostStreak);
-        CpuSeries = _cpuTemp.ToArray();
-        GpuSeries = _gpuTemp.ToArray();
+        // 温度保留短时抖动容错（沿用旧值避免断线闪烁）；其余指标读不到直接推 NaN 断线。
+        PushTemperature(QueueFor(_cpuQueues, "temp"), snapshot.CpuTempC, ref _cpuLastValid, ref _cpuTempDropped, ref _cpuLostStreak);
+        PushTemperature(QueueFor(_gpuQueues, "temp"), snapshot.GpuTempC, ref _gpuLastValid, ref _gpuTempDropped, ref _gpuLostStreak);
+        PushMetric(_cpuQueues, "power", snapshot.CpuPowerW, allowZero: false);
+        PushMetric(_gpuQueues, "power", snapshot.GpuPowerW, allowZero: false);
+        PushMetric(_cpuQueues, "load", snapshot.CpuLoadPct, allowZero: true);
+        PushMetric(_gpuQueues, "load", snapshot.GpuLoadPct, allowZero: true);
+        PushMetric(_cpuQueues, "clock", snapshot.CpuClockGhz, allowZero: false);
+        PushMetric(_gpuQueues, "clock", snapshot.GpuClockMhz, allowZero: false);
+        PushMetric(_cpuQueues, "fan", snapshot.CpuFanRpm, allowZero: true);
+        PushMetric(_gpuQueues, "fan", snapshot.GpuFanRpm, allowZero: true);
+
+        RecordEvents(snapshot);
+        OnPropertyChanged(nameof(CpuActiveSeries));
+        OnPropertyChanged(nameof(GpuActiveSeries));
+        OnPropertyChanged(nameof(CpuFanSeries));
+        OnPropertyChanged(nameof(GpuFanSeries));
+        OnPropertyChanged(nameof(CpuPowerSeries));
+        OnPropertyChanged(nameof(GpuPowerSeries));
 
         FanSource = snapshot.FanSource;
         SampleCostText = $"{sampleMs:0.0} ms";
@@ -205,6 +288,76 @@ public sealed class SensorHub : ObservableObject
         while (queue.Count > SeriesLength) queue.Dequeue();
     }
 
+    private static Queue<double> QueueFor(Dictionary<string, Queue<double>> queues, string key)
+    {
+        if (!queues.TryGetValue(key, out var queue))
+        {
+            queue = new Queue<double>();
+            queues[key] = queue;
+        }
+
+        return queue;
+    }
+
+    /// <summary>非温度指标入队：读不到直接推 NaN 断线，不沿用旧值。</summary>
+    private static void PushMetric(Dictionary<string, Queue<double>> queues, string key, double value, bool allowZero)
+    {
+        var queue = QueueFor(queues, key);
+        var valid = !double.IsNaN(value) && (allowZero || value > 0);
+        queue.Enqueue(valid ? value : double.NaN);
+
+        while (queue.Count > SeriesLength) queue.Dequeue();
+    }
+
+    /// <summary>记录可观察到的越限事件；同一状态持续期间只记一次，回落后复位。</summary>
+    private void RecordEvents(SensorSnapshot snapshot)
+    {
+        if (IsUsable(snapshot.CpuTempC))
+        {
+            var hot = snapshot.CpuTempC >= CpuHotAt;
+            var warn = !hot && snapshot.CpuTempC >= CpuWarnAt;
+
+            if (hot && !_cpuHotLogged) AddEvent("CPU", "过热", $"{snapshot.CpuTempC:0.0} °C");
+            else if (warn && !_cpuWarnLogged) AddEvent("CPU", "高温", $"{snapshot.CpuTempC:0.0} °C");
+
+            _cpuHotLogged = hot;
+            _cpuWarnLogged = warn;
+        }
+        else
+        {
+            _cpuHotLogged = _cpuWarnLogged = false;
+        }
+
+        if (IsUsable(snapshot.GpuTempC))
+        {
+            var hot = snapshot.GpuTempC >= GpuHotAt;
+            var warn = !hot && snapshot.GpuTempC >= GpuWarnAt;
+
+            if (hot && !_gpuHotLogged) AddEvent("GPU", "过热", $"{snapshot.GpuTempC:0.0} °C");
+            else if (warn && !_gpuWarnLogged) AddEvent("GPU", "高温", $"{snapshot.GpuTempC:0.0} °C");
+
+            _gpuHotLogged = hot;
+            _gpuWarnLogged = warn;
+        }
+        else
+        {
+            _gpuHotLogged = _gpuWarnLogged = false;
+        }
+
+        // 降频迹象：占用高但频率被压到很低（缺厂商功耗墙阈值，仅作保守迹象提示，不判定为硬撞墙）。
+        if (IsUsable(snapshot.CpuLoadPct) && snapshot.CpuLoadPct >= 80 &&
+            IsUsable(snapshot.CpuClockGhz) && snapshot.CpuClockGhz < 1.0)
+        {
+            AddEvent("CPU", "降频迹象", $"{snapshot.CpuClockGhz:0.00} GHz · 占用 {snapshot.CpuLoadPct:0}%");
+        }
+    }
+
+    private void AddEvent(string device, string kind, string detail)
+    {
+        _events.Add(new SensorEvent { Device = device, Kind = kind, Detail = detail });
+        while (_events.Count > MaxEvents) _events.RemoveAt(0);
+    }
+
     /// <summary>诊断用：CPU / GPU 温度缺读数的拍数。</summary>
     public string TempDropText =>
         $"CPU {_cpuTempDropped} 拍 / GPU {_gpuTempDropped} 拍（缺读数时曲线沿用上一拍，不画 0）";
@@ -240,5 +393,26 @@ public sealed class SensorHub : ObservableObject
             .Trim();
 
         return cleaned.Length > 34 ? cleaned.Substring(0, 34) : cleaned;
+    }
+}
+
+/// <summary>概览曲线的一个可切换指标选项。</summary>
+public sealed class MetricOption : ObservableObject
+{
+    private readonly Action<string> _select;
+    private bool _isSelected;
+
+    public string Key { get; }
+    public string Label { get; }
+    public ICommand SelectCommand { get; }
+
+    public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
+
+    public MetricOption(string key, string label, Action<string> select)
+    {
+        Key = key;
+        Label = label;
+        _select = select;
+        SelectCommand = new RelayCommand(_ => _select(Key));
     }
 }
