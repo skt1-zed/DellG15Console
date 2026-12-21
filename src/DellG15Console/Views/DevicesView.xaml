@@ -40,6 +40,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
@@ -71,8 +72,45 @@
                 </StackPanel>
             </Border>
 
-            <!-- 键盘灯光：自动识别单色 / 多区彩色，彩色机型才展开分区与灯效 -->
+            <!-- 显示：亮度调节 + 分辨率 / 刷新率只读 -->
             <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,9">
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Text="显示" Style="{StaticResource H1}" />
+                        <TextBlock Text="{Binding Display.RefreshText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                   FontSize="12.5" Foreground="{StaticResource SubTextBrush}" />
+                    </Grid>
+
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" Text="亮度" Style="{StaticResource Label}" VerticalAlignment="Center"
+                                   Margin="0,0,10,0" />
+
+                        <Slider Grid.Column="1" Style="{StaticResource AccentSlider}" Minimum="0" Maximum="100"
+                                Value="{Binding Display.Brightness, Mode=TwoWay}" VerticalAlignment="Center"
+                                Margin="0,0,10,0" IsEnabled="{Binding Display.HasBrightness}" />
+
+                        <TextBlock Grid.Column="2" Text="{Binding Display.BrightnessText}" FontSize="13"
+                                   Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" Margin="0,0,14,0" />
+
+                        <Button Grid.Column="3" Content="应用亮度" Style="{StaticResource GhostButton}"
+                                Command="{Binding Display.ApplyCommand}" IsEnabled="{Binding Display.HasBrightness}"
+                                VerticalAlignment="Center" />
+                    </Grid>
+
+                    <TextBlock Text="{Binding Display.StatusText}" Style="{StaticResource StatusText}" Margin="0,10,0,0" />
+                    <TextBlock Text="刷新率与分辨率为只读展示；显卡输出模式在「性能」页切换。" Style="{StaticResource Dim}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 键盘灯光：自动识别单色 / 多区彩色，彩色机型才展开分区与灯效 -->
+            <Border Grid.Row="2" Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,9">
                 <StackPanel>
                     <Grid>
                         <TextBlock Text="键盘灯光" Style="{StaticResource H1}" />
@@ -101,7 +139,12 @@
                         </StackPanel.Style>
 
                     <!-- 分区取色 -->
-                    <ItemsControl ItemsSource="{Binding Lighting.Zones}" Margin="0,12,0,0">
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <TextBlock Text="分区颜色" Style="{StaticResource Label}" VerticalAlignment="Center" />
+                        <Button Content="全部分区同色" Style="{StaticResource Chip}" FontSize="11" Padding="8,2"
+                                Command="{Binding Lighting.SyncZonesCommand}" Margin="12,0,0,0" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Lighting.Zones}" Margin="0,8,0,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Grid Margin="0,0,0,8">
@@ -155,7 +198,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Button Style="{StaticResource Chip}" Content="{Binding Label}"
-                                        Command="{Binding SelectCommand}" Margin="0,0,8,8" />
+                                        Command="{Binding SelectCommand}" Margin="0,0,8,8"
+                                        ToolTip="{Binding Description}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -247,7 +291,7 @@
             </Border>
 
             <!-- 背光超时 -->
-            <Grid Grid.Row="2" Margin="0,0,0,9">
+            <Grid Grid.Row="3" Margin="0,0,0,9">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="12" />
@@ -302,7 +346,7 @@
             </Grid>
 
             <!-- 设备开关 -->
-            <Border Grid.Row="3" Style="{StaticResource Card}" Padding="16,12">
+            <Border Grid.Row="4" Style="{StaticResource Card}" Padding="16,12">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
