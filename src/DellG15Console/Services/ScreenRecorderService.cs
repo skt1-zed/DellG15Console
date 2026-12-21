@@ -100,12 +100,14 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         Resolutions = BuildResolutions(screenW, screenH);
         FpsOptions = BuildFps();
         Qualities = BuildQualities();
+        Codecs = BuildCodecs();
 
         // 读回上次选择；找不到匹配项就回落到默认
         Select(ModeOptions, ModeOptions.FirstOrDefault(m => m.Key == AppSettings.Current.RecorderMode) ?? ModeOptions[0]);
         Select(Resolutions, Resolutions.FirstOrDefault(r => r.Key == AppSettings.Current.RecorderResolutionKey) ?? Resolutions[0]);
         Select(FpsOptions, FpsOptions.FirstOrDefault(f => f.Numeric == AppSettings.Current.RecorderFps) ?? FpsOptions[1]);
         Select(Qualities, Qualities.FirstOrDefault(q => q.Key == AppSettings.Current.RecorderQuality) ?? Qualities[1]);
+        Select(Codecs, Codecs.FirstOrDefault(c => c.Key == AppSettings.Current.RecorderCodecKey) ?? Codecs[0]);
 
         // 读回上次框选的区域矩形
         _regionX = AppSettings.Current.RecorderRegionX;
@@ -131,6 +133,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     public IReadOnlyList<RecorderOption> Resolutions { get; }
     public IReadOnlyList<RecorderOption> FpsOptions { get; }
     public IReadOnlyList<RecorderOption> Qualities { get; }
+    public IReadOnlyList<RecorderOption> Codecs { get; }
 
     public ICommand StartCommand { get; }
     public ICommand StopCommand { get; }
@@ -141,6 +144,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     public RecorderOption SelectedResolution { get; private set; } = null!;
     public RecorderOption SelectedFps { get; private set; } = null!;
     public RecorderOption SelectedQuality { get; private set; } = null!;
+    public RecorderOption SelectedCodec { get; private set; } = null!;
 
     public bool IsRecording
     {
@@ -230,6 +234,11 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             SelectedFps = option;
             AppSettings.Current.RecorderFps = option.Numeric;
         }
+        else if (ReferenceEquals(group, Codecs))
+        {
+            SelectedCodec = option;
+            AppSettings.Current.RecorderCodecKey = option.Key;
+        }
         else
         {
             SelectedQuality = option;
@@ -281,6 +290,19 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         new("low", "流畅省电", "降低资源占用，适合长时间后台录制。",
             encoderChain: new[] { "h264_mf", "h264_nvenc" }, bitrateKbps: 4000, nvencPreset: "p4",
             select: opt => Select(Qualities, opt))
+    };
+
+    private List<RecorderOption> BuildCodecs() => new()
+    {
+        new("h264", "H.264（通用兼容）", "兼容性最好，主流播放器与上传平台通用；优先显卡/核显硬编，不可用时回退软件编码。",
+            encoderChain: new[] { "h264_nvenc", "h264_amf", "h264_mf", "libx264" },
+            select: opt => Select(Codecs, opt)),
+        new("hevc", "H.265（更小体积）", "同等画质文件更小，编码占用略高；部分旧设备与平台兼容性一般，本机不支持时自动改用 H.264。",
+            encoderChain: new[] { "hevc_nvenc", "hevc_amf", "hevc_mf" },
+            select: opt => Select(Codecs, opt)),
+        new("x264", "软件编码（x264）", "纯 CPU 编码，不依赖显卡/核显硬编，兼容稳定；CPU 占用相对更高。",
+            encoderChain: new[] { "libx264" },
+            select: opt => Select(Codecs, opt))
     };
 
     private void PickRegion()
@@ -353,13 +375,19 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
         _outputPath = Path.Combine(outputDir, $"GConsole_{stamp}.mp4");
 
+        var codec = SelectedCodec;
         var quality = SelectedQuality;
         var resolution = SelectedResolution;
         var fps = SelectedFps.Numeric;
 
+        // 所选格式的编码器链；H.265 硬编全不可用时，追加 H.264 硬编链兜底
+        var chain = codec.EncoderChain.ToList();
+        if (codec.Key == "hevc")
+            chain.AddRange(new[] { "h264_nvenc", "h264_amf", "h264_mf" });
+
         string? lastError = null;
 
-        foreach (var encoder in quality.EncoderChain)
+        foreach (var encoder in chain)
         {
             var process = TryStart(ffmpeg, encoder, resolution, fps, quality, _outputPath, out var error);
             if (process is null)
@@ -389,7 +417,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             return;
         }
 
-        StatusText = "编码器启动失败：" + (lastError ?? "本机无可用于 H.264 编码的硬件/软件通道。");
+        StatusText = "编码器启动失败：" + (lastError ?? "本机当前无可用于所选格式的编码通道。");
         StatusKind = "error";
     }
 
@@ -551,8 +579,10 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
     private static string EncoderDisplayName(string encoder) => encoder switch
     {
-        "h264_nvenc" or "h264_amf" or "h264_mf" => "硬件加速编码",
-        _ => "软件编码"
+        "h264_nvenc" or "h264_amf" or "h264_mf" => "H.264",
+        "hevc_nvenc" or "hevc_amf" or "hevc_mf" => "H.265",
+        "libx264" => "H.264 软件编码",
+        _ => encoder
     };
 
     private static string ResolveFfmpeg()
