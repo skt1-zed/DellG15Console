@@ -338,6 +338,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RefreshTraySummary();
 
         BuildDiagnostics();
+        // 硬件层提前在后台建树，首拍采样少等一次冷启动
+        _monitor.WarmUp();
         StartSampling();
     }
 
