@@ -88,6 +88,23 @@ public sealed class HardwareMonitorService : IDisposable
         get { lock (_gate) return _computer is not null; }
     }
 
+    /// <summary>
+    /// 后台提前打开硬件层并做首次枚举（建树 + 首轮 Update）。
+    /// 首拍采样等到这棵现成的树即可，不用在界面已经上屏后再等一次冷启动。
+    /// </summary>
+    public void WarmUp()
+    {
+        lock (_gate)
+        {
+            if (_openAttempted) return;
+        }
+
+        _ = System.Threading.Tasks.Task.Run(() =>
+        {
+            lock (_gate) EnsureOpen();
+        });
+    }
+
     private void EnsureOpen()
     {
         if (_openAttempted) return;
@@ -471,8 +488,10 @@ public sealed class HardwareMonitorService : IDisposable
     }
 
     /// <summary>
-    /// 非提权用户态兜底：占用取 WMI 处理器性能时间（其次 LoadPercentage）；频率按
-    /// 「基频 × 处理器性能百分比」估算，性能百分比相对标称基频。任一通道失败返回 NaN。
+    /// 非提权用户态兜底：占用取 WMI 处理器性能时间；频率按「基频 × 处理器性能百分比」估算。
+    /// 基频不查 Win32_Processor（该 WMI 类单次约 1 秒，冷/热都慢），改读注册表
+    /// HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0!~MHz，用户态亚毫秒返回。
+    /// 任一通道失败返回 NaN。
     /// </summary>
     private (double Load, double ClockGhz) ReadCpuFallback()
     {
@@ -485,19 +504,11 @@ public sealed class HardwareMonitorService : IDisposable
 
             double load = double.NaN;
             double clockGhz = double.NaN;
-            double baseClockMhz = double.NaN;
+            double baseClockMhz = ReadBaseClockMhz();
             double perfPct = double.NaN;
 
             try
             {
-                var proc = Wmi.Query("SELECT CurrentClockSpeed, LoadPercentage FROM Win32_Processor");
-                if (proc.Count > 0)
-                {
-                    baseClockMhz = proc[0].GetDouble("CurrentClockSpeed");
-                    var wmiLoad = proc[0].GetDouble("LoadPercentage");
-                    if (!double.IsNaN(wmiLoad) && wmiLoad > 0) load = wmiLoad;
-                }
-
                 var perf = Wmi.Query(
                     "SELECT PercentProcessorPerformance, PercentProcessorTime FROM Win32_PerfFormattedData_Counters_ProcessorInformation WHERE Name='_Total'");
                 if (perf.Count > 0)
@@ -525,6 +536,27 @@ public sealed class HardwareMonitorService : IDisposable
             _fallbackLoad = load;
             _fallbackClockGhz = clockGhz;
             return (_fallbackLoad, _fallbackClockGhz);
+        }
+    }
+
+    /// <summary>读注册表标称基频（MHz）；读不到返回 NaN。</summary>
+    private static double ReadBaseClockMhz()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                @"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
+            var raw = key?.GetValue("~MHz");
+            return raw switch
+            {
+                int mhz when mhz > 0 => mhz,
+                long l when l > 0 => l,
+                _ => double.NaN
+            };
+        }
+        catch
+        {
+            return double.NaN;
         }
     }
 
