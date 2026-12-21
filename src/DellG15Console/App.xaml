@@ -21,6 +21,10 @@
                 <views:PerformanceView />
             </DataTemplate>
 
+            <DataTemplate DataType="{x:Type vm:RecorderViewModel}">
+                <views:RecorderView />
+            </DataTemplate>
+
             <DataTemplate DataType="{x:Type vm:BatteryViewModel}">
                 <views:BatteryView />
             </DataTemplate>
