@@ -14,9 +14,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>3.6.30</Version>
-    <FileVersion>3.6.30.0</FileVersion>
-    <AssemblyVersion>3.6.30.0</AssemblyVersion>
+    <Version>3.6.31</Version>
+    <FileVersion>3.6.31.0</FileVersion>
+    <AssemblyVersion>3.6.31.0</AssemblyVersion>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <Product>GConsole</Product>
@@ -28,13 +28,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- 便携编码器：随输出目录拷贝；单文件发布时解压到运行目录 -->
-    <Content Include="tools\ffmpeg\ffmpeg.exe" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 便携编码器整套依赖（ffmpeg.exe + 运行 DLL）：随输出目录拷贝；单文件发布时解压到运行目录 -->
+    <Content Include="tools\ffmpeg\**\*.*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.4" />
     <PackageReference Include="System.Management" Version="9.0.0" />
+    <PackageReference Include="NAudio" Version="2.4.0" />
   </ItemGroup>
 
 </Project>
