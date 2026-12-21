@@ -69,7 +69,7 @@ public sealed class RecorderOption : ObservableObject
 /// <summary>
 /// 桌面录屏引擎：便携 ffmpeg 的 gdigrab 抓屏，H.264 硬编优先（NVENC / AMF / MF），
 /// 抓帧与编码都交给系统编码器完成，尽量压低 CPU / GPU 占用。支持全屏与区域框选两种采集范围；
-/// 本机无系统音频回环通道，仅录制画面。
+/// 音频经 NAudio WASAPI 采集系统声（loopback）与麦克风，停止录制后由 ffmpeg 混音封装为 AAC。
 /// </summary>
 public sealed class ScreenRecorderService : ObservableObject, IDisposable
 {
@@ -90,6 +90,14 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     private bool _isRecording;
     private int _regionX, _regionY, _regionW, _regionH;
 
+    private AudioCaptureService? _systemCapture;
+    private AudioCaptureService? _micCapture;
+    private string _tempDir = "";
+    private string _videoTemp = "";
+    private string _systemWav = "";
+    private string _micWav = "";
+    private readonly List<string> _audioNotes = new();
+
     public ScreenRecorderService()
     {
         var (screenW, screenH) = PrimaryScreen();
@@ -101,6 +109,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         FpsOptions = BuildFps();
         Qualities = BuildQualities();
         Codecs = BuildCodecs();
+        AudioModes = BuildAudioModes();
 
         // 读回上次选择；找不到匹配项就回落到默认
         Select(ModeOptions, ModeOptions.FirstOrDefault(m => m.Key == AppSettings.Current.RecorderMode) ?? ModeOptions[0]);
@@ -108,6 +117,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         Select(FpsOptions, FpsOptions.FirstOrDefault(f => f.Numeric == AppSettings.Current.RecorderFps) ?? FpsOptions[1]);
         Select(Qualities, Qualities.FirstOrDefault(q => q.Key == AppSettings.Current.RecorderQuality) ?? Qualities[1]);
         Select(Codecs, Codecs.FirstOrDefault(c => c.Key == AppSettings.Current.RecorderCodecKey) ?? Codecs[0]);
+        Select(AudioModes, AudioModes.FirstOrDefault(a => a.Key == AppSettings.Current.RecorderAudioMode) ?? AudioModes[0]);
 
         // 读回上次框选的区域矩形
         _regionX = AppSettings.Current.RecorderRegionX;
@@ -134,6 +144,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     public IReadOnlyList<RecorderOption> FpsOptions { get; }
     public IReadOnlyList<RecorderOption> Qualities { get; }
     public IReadOnlyList<RecorderOption> Codecs { get; }
+    public IReadOnlyList<RecorderOption> AudioModes { get; }
 
     public ICommand StartCommand { get; }
     public ICommand StopCommand { get; }
@@ -145,6 +156,35 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     public RecorderOption SelectedFps { get; private set; } = null!;
     public RecorderOption SelectedQuality { get; private set; } = null!;
     public RecorderOption SelectedCodec { get; private set; } = null!;
+    public RecorderOption SelectedAudioMode { get; private set; } = null!;
+
+    /// <summary>系统声音量（0-100）。</summary>
+    public int SystemVol
+    {
+        get => AppSettings.Current.RecorderSystemVol;
+        set
+        {
+            var v = Math.Clamp(value, 0, 100);
+            if (AppSettings.Current.RecorderSystemVol == v) return;
+            AppSettings.Current.RecorderSystemVol = v;
+            AppSettings.Current.Save();
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>麦克风音量（0-100）。</summary>
+    public int MicVol
+    {
+        get => AppSettings.Current.RecorderMicVol;
+        set
+        {
+            var v = Math.Clamp(value, 0, 100);
+            if (AppSettings.Current.RecorderMicVol == v) return;
+            AppSettings.Current.RecorderMicVol = v;
+            AppSettings.Current.Save();
+            OnPropertyChanged();
+        }
+    }
 
     public bool IsRecording
     {
@@ -164,6 +204,15 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     public bool HasRegion => _regionW > 0 && _regionH > 0;
 
     public bool IsRegionMode => SelectedMode.Key == "region";
+
+    /// <summary>是否不录声音。</summary>
+    public bool IsAudioMuted => SelectedAudioMode.Key == "mute";
+
+    /// <summary>是否包含麦克风。</summary>
+    public bool IsMicIncluded => SelectedAudioMode.Key is "mic" or "systemmic";
+
+    /// <summary>是否包含系统声音。</summary>
+    public bool IsSystemIncluded => SelectedAudioMode.Key is "system" or "systemmic";
 
     public string ElapsedText
     {
@@ -239,6 +288,14 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             SelectedCodec = option;
             AppSettings.Current.RecorderCodecKey = option.Key;
         }
+        else if (ReferenceEquals(group, AudioModes))
+        {
+            SelectedAudioMode = option;
+            AppSettings.Current.RecorderAudioMode = option.Key;
+            OnPropertyChanged(nameof(IsAudioMuted));
+            OnPropertyChanged(nameof(IsMicIncluded));
+            OnPropertyChanged(nameof(IsSystemIncluded));
+        }
         else
         {
             SelectedQuality = option;
@@ -303,6 +360,14 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         new("av1", "AV1（高压缩率）", "同等画质体积更小，压缩率高；需要较新显卡硬编支持，本机不支持时自动回退 H.264。",
             encoderChain: new[] { "av1_nvenc", "av1_amf" },
             select: opt => Select(Codecs, opt))
+    };
+
+    private List<RecorderOption> BuildAudioModes() => new()
+    {
+        new("mute", "静音", "仅录制画面，不收录任何声音。", select: opt => Select(AudioModes, opt)),
+        new("mic", "仅麦克风", "收录麦克风人声，不录系统播放声。", select: opt => Select(AudioModes, opt)),
+        new("system", "仅系统声", "收录电脑播放的声音，不录麦克风。", select: opt => Select(AudioModes, opt)),
+        new("systemmic", "系统声 + 麦克风", "同时收录系统声音与麦克风，自动混音。", select: opt => Select(AudioModes, opt))
     };
 
     private void PickRegion()
@@ -375,6 +440,16 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
         _outputPath = Path.Combine(outputDir, $"GConsole_{stamp}.mp4");
 
+        // 录制期视频先落到临时目录，音频单独采集成 WAV，停止后再合并封装
+        _tempDir = Path.Combine(Path.GetTempPath(), "GConsole_rec_" + stamp);
+        Directory.CreateDirectory(_tempDir);
+        _videoTemp = Path.Combine(_tempDir, "video.mp4");
+        _systemWav = Path.Combine(_tempDir, "system.wav");
+        _micWav = Path.Combine(_tempDir, "mic.wav");
+        _audioNotes.Clear();
+
+        StartAudioCaptures();
+
         var codec = SelectedCodec;
         var quality = SelectedQuality;
         var resolution = SelectedResolution;
@@ -389,7 +464,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
         foreach (var encoder in chain)
         {
-            var process = TryStart(ffmpeg, encoder, resolution, fps, quality, _outputPath, out var error);
+            var process = TryStart(ffmpeg, encoder, resolution, fps, quality, _videoTemp, out var error);
             if (process is null)
             {
                 lastError = error;
@@ -412,14 +487,71 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             _elapsed.Restart();
             _tick.Start();
             RefreshRecordingStats();
-            StatusText = $"录制中 · 编码 {_activeEncoder}";
+
+            var audioTag = IsAudioMuted ? "静音" : AudioSummary();
+            StatusText = $"录制中 · 编码 {_activeEncoder} · {audioTag}";
             StatusKind = "ok";
             return;
         }
 
+        // 视频编码器全失败：清理已启动的音频采集与临时目录
+        StopAudioCaptures();
+        CleanupTemp();
         StatusText = "编码器启动失败：" + (lastError ?? "本机当前无可用于所选格式的编码通道。");
         StatusKind = "error";
     }
+
+    /// <summary>按所选音频模式启动系统声 / 麦克风采集；任一路失败则降级并记录说明。</summary>
+    private void StartAudioCaptures()
+    {
+        if (IsAudioMuted) return;
+
+        if (IsSystemIncluded)
+        {
+            _systemCapture = new AudioCaptureService(_systemWav);
+            if (!_systemCapture.Start("loopback"))
+            {
+                _audioNotes.Add("系统声音不可用");
+                try { _systemCapture.Dispose(); } catch { }
+                _systemCapture = null;
+            }
+        }
+
+        if (IsMicIncluded)
+        {
+            _micCapture = new AudioCaptureService(_micWav);
+            if (!_micCapture.Start("mic"))
+            {
+                _audioNotes.Add("麦克风不可用");
+                try { _micCapture.Dispose(); } catch { }
+                _micCapture = null;
+            }
+        }
+    }
+
+    private void StopAudioCaptures()
+    {
+        try { _systemCapture?.Stop(); } catch { }
+        try { _systemCapture?.Dispose(); } catch { }
+        _systemCapture = null;
+        try { _micCapture?.Stop(); } catch { }
+        try { _micCapture?.Dispose(); } catch { }
+        _micCapture = null;
+    }
+
+    /// <summary>当前音频通道的简短描述（用于状态条）。</summary>
+    private string AudioSummary()
+    {
+        var hasSystem = _systemCapture is not null && WavReady(_systemWav);
+        var hasMic = _micCapture is not null && WavReady(_micWav);
+        if (hasSystem && hasMic) return "系统声 + 麦克风";
+        if (hasSystem) return "系统声";
+        if (hasMic) return "麦克风";
+        return "无可用音频";
+    }
+
+    private static bool WavReady(string path) =>
+        File.Exists(path) && new FileInfo(path).Length > 44;
 
     private string ResolveOutputDir()
     {
@@ -497,6 +629,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             var psi = new ProcessStartInfo
             {
                 FileName = ffmpeg,
+                WorkingDirectory = Path.GetDirectoryName(ffmpeg) ?? Path.GetDirectoryName(Environment.ProcessPath)!,
                 Arguments = string.Join(" ", args),
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -529,9 +662,12 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         _tick.Stop();
         _elapsed.Stop();
 
+        // 1) 先停音频采集，把 WAV 落盘关闭
+        StopAudioCaptures();
+
+        // 2) 停视频编码进程，写完临时视频的 moov 索引
         try
         {
-            // 优雅退出：让 ffmpeg 写完 MP4 的 moov 索引；超时再强制结束。
             process.StandardInput.WriteLine("q");
             if (!process.WaitForExit(3000))
             {
@@ -547,18 +683,161 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             process.Dispose();
         }
 
+        // 3) 合并视频与音频（静音模式直接采用临时视频）
+        var merged = MergeAvIfNeeded(out var mergeNote);
+
+        // 4) 清理临时目录
+        CleanupTemp();
+
         RefreshRecordingStats();
         var size = File.Exists(_outputPath) ? new FileInfo(_outputPath).Length : 0;
         if (size > 0)
         {
-            StatusText = "已保存：" + Path.GetFileName(_outputPath);
-            StatusKind = "ok";
+            var note = string.IsNullOrWhiteSpace(mergeNote) ? "" : $"（{mergeNote}）";
+            StatusText = "已保存：" + Path.GetFileName(_outputPath) + note;
+            StatusKind = string.IsNullOrWhiteSpace(mergeNote) ? "ok" : "warn";
         }
         else
         {
             StatusText = "录制文件未生成，可能被系统编码器拦截。";
             StatusKind = "warn";
         }
+    }
+
+    /// <summary>
+    /// 把临时视频与采集到的 WAV 合并封装为最终 MP4；无音频时直接采用临时视频。
+    /// </summary>
+    /// <returns>是否产出了最终文件；<paramref name="note"/> 记录降级/合并提示。</returns>
+    private bool MergeAvIfNeeded(out string note)
+    {
+        note = "";
+        var systemReady = WavReady(_systemWav);
+        var micReady = WavReady(_micWav);
+
+        // 无有效音频：直接把临时视频作为最终文件
+        if (!systemReady && !micReady)
+        {
+            try
+            {
+                if (File.Exists(_videoTemp))
+                {
+                    File.Copy(_videoTemp, _outputPath, overwrite: true);
+                    if (!IsAudioMuted) note = "未采到可用声音，已仅保存画面。";
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                note = "音频合并失败：" + ex.Message;
+            }
+            return false;
+        }
+
+        var ffmpeg = ResolveFfmpeg();
+        var args = new List<string> { "-y", "-hide_banner", "-i", "\"" + _videoTemp + "\"" };
+
+        var wavIndex = 1;
+        var filters = new List<string>();
+        var inputTags = new List<string>();
+
+        if (systemReady)
+        {
+            args.AddRange(new[] { "-i", "\"" + _systemWav + "\"" });
+            var vol = (SystemVol / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            filters.Add($"[{wavIndex}:a]volume={vol}[s{wavIndex}]");
+            inputTags.Add($"[s{wavIndex}]");
+            wavIndex++;
+        }
+
+        if (micReady)
+        {
+            args.AddRange(new[] { "-i", "\"" + _micWav + "\"" });
+            var vol = (MicVol / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            filters.Add($"[{wavIndex}:a]volume={vol}[m{wavIndex}]");
+            inputTags.Add($"[m{wavIndex}]");
+            wavIndex++;
+        }
+
+        if (inputTags.Count > 1)
+        {
+            filters.Add($"{string.Join("", inputTags)}amix=inputs={inputTags.Count}:duration=first:normalize=0[aout]");
+        }
+        else
+        {
+            filters.Add($"{inputTags[0]}anull[aout]");
+        }
+
+        args.AddRange(new[]
+        {
+            "-filter_complex", string.Join(";", filters),
+            "-map", "0:v", "-map", "[aout]",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
+            "-ar", "44100", "-ac", "2",
+            "-movflags", "+faststart",
+            "\"" + _outputPath + "\""
+        });
+
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = ffmpeg,
+                WorkingDirectory = Path.GetDirectoryName(ffmpeg) ?? Path.GetDirectoryName(Environment.ProcessPath)!,
+                Arguments = string.Join(" ", args),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true,
+                StandardErrorEncoding = System.Text.Encoding.UTF8
+            };
+            using var merge = Process.Start(psi);
+            if (merge is null) { note = "合并进程未能启动。"; return false; }
+            merge.BeginErrorReadLine();
+            if (!merge.WaitForExit(15000))
+            {
+                try { merge.Kill(); } catch { }
+                note = "音频合并超时，已仅保存画面。";
+                FallbackVideoCopy();
+                return false;
+            }
+
+            if (WavReady(_systemWav) && !WavReady(_micWav) && IsMicIncluded)
+                note = "麦克风不可用，仅录制了系统声音。";
+            else if (WavReady(_micWav) && !WavReady(_systemWav) && IsSystemIncluded)
+                note = "系统声音不可用，仅录制了麦克风。";
+
+            if (File.Exists(_outputPath) && new FileInfo(_outputPath).Length > 0)
+                return true;
+
+            note = "音频合并未产出文件，已仅保存画面。";
+            FallbackVideoCopy();
+            return false;
+        }
+        catch (Exception ex)
+        {
+            note = "音频合并失败：" + ex.Message + "，已仅保存画面。";
+            FallbackVideoCopy();
+            return false;
+        }
+    }
+
+    private void FallbackVideoCopy()
+    {
+        try
+        {
+            if (File.Exists(_videoTemp))
+                File.Copy(_videoTemp, _outputPath, overwrite: true);
+        }
+        catch { }
+    }
+
+    private void CleanupTemp()
+    {
+        try
+        {
+            if (Directory.Exists(_tempDir))
+                Directory.Delete(_tempDir, recursive: true);
+        }
+        catch { /* 临时目录留待系统清理 */ }
     }
 
     private void RefreshRecordingStats()
@@ -605,6 +884,8 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     public void Dispose()
     {
         _tick.Stop();
+        StopAudioCaptures();
+        CleanupTemp();
         if (_process is not null)
         {
             try { _process.Kill(); } catch { }
