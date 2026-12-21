@@ -148,7 +148,7 @@
 
             <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,9">
                 <StackPanel>
-                    <TextBlock Text="编码质量" Style="{StaticResource H1}" Margin="0,0,0,12" />
+                    <TextBlock Text="画质" Style="{StaticResource H1}" Margin="0,0,0,12" />
                     <ItemsControl ItemsSource="{Binding Recorder.Qualities}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -167,7 +167,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Text="优先调用显卡硬编（NVENC / AMF / 系统 MF），编码占用低于 CPU 软编；输出 MP4，保存到自选目录。"
+                    <TextBlock Text="采用硬件加速编码，占用更低；输出 MP4，保存到自选目录。"
                                Style="{StaticResource Dim}" Margin="0,10,0,0" />
                     <TextBlock Text="本机无系统音频回环通道，当前仅录制画面，不含声音。" Style="{StaticResource Dim}" Margin="0,6,0,0" />
                 </StackPanel>
