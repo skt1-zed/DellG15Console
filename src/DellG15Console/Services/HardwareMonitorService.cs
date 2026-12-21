@@ -39,6 +39,13 @@ public sealed class HardwareMonitorService : IDisposable
     private double _awccFanFirst = double.NaN;
     private double _awccFanSecond = double.NaN;
 
+    // 非提权兜底：LHM 内核驱动未加载时，CPU 频率/占用走 WMI 格式化性能类（用户态可读）。
+    // 温度/封装功耗在非提权下没有公开通道，保持无读数，不编数字。
+    private const double FallbackRefreshSeconds = 2.0;
+    private DateTime _lastFallbackUtc = DateTime.MinValue;
+    private double _fallbackLoad = double.NaN;
+    private double _fallbackClockGhz = double.NaN;
+
     /// <summary>最近一次采样的分项耗时，供诊断输出。</summary>
     public string TimingText
     {
@@ -128,10 +135,13 @@ public sealed class HardwareMonitorService : IDisposable
             {
                 // 硬件层没起来（缺驱动/没提权）也要把风扇试一遍：转速本来就不依赖 LHM
                 var (fallbackCpuFan, fallbackGpuFan) = ResolveFans(null, null, null);
+                var (fallbackLoad, fallbackClock) = ReadCpuFallback();
 
                 return new SensorSnapshot
                 {
                     CpuTempC = ReadAcpiCpuTemp(),
+                    CpuLoadPct = fallbackLoad,
+                    CpuClockGhz = fallbackClock,
                     CpuFanRpm = fallbackCpuFan,
                     GpuFanRpm = fallbackGpuFan,
                     CpuName = _cpuName,
@@ -207,6 +217,11 @@ public sealed class HardwareMonitorService : IDisposable
             var cpuPower = PickPower(cpu);
             var cpuLoad = PickLoad(cpu, "CPU Total");
             var cpuClock = PickCpuClockGhz(cpu);
+
+            // LHM 的内核驱动通道（频率/封装功耗）在未提权时为空；频率/占用用 WMI 用户态兜底补齐。
+            var (fbLoad, fbClock) = ReadCpuFallback();
+            if (double.IsNaN(cpuLoad)) cpuLoad = fbLoad;
+            if (double.IsNaN(cpuClock)) cpuClock = fbClock;
 
             // 显卡读数：轮到刷新才重算，否则沿用上次（NVAPI 一次 600 ms，不能每秒都做）
             if (gpuDue)
@@ -453,6 +468,64 @@ public sealed class HardwareMonitorService : IDisposable
         return double.IsNaN(_awccFanFirst)
             ? (double.NaN, double.NaN)
             : (_awccFanFirst, _awccFanSecond);
+    }
+
+    /// <summary>
+    /// 非提权用户态兜底：占用取 WMI 处理器性能时间（其次 LoadPercentage）；频率按
+    /// 「基频 × 处理器性能百分比」估算，性能百分比相对标称基频。任一通道失败返回 NaN。
+    /// </summary>
+    private (double Load, double ClockGhz) ReadCpuFallback()
+    {
+        lock (_gate)
+        {
+            if ((DateTime.UtcNow - _lastFallbackUtc).TotalSeconds < FallbackRefreshSeconds)
+                return (_fallbackLoad, _fallbackClockGhz);
+
+            _lastFallbackUtc = DateTime.UtcNow;
+
+            double load = double.NaN;
+            double clockGhz = double.NaN;
+            double baseClockMhz = double.NaN;
+            double perfPct = double.NaN;
+
+            try
+            {
+                var proc = Wmi.Query("SELECT CurrentClockSpeed, LoadPercentage FROM Win32_Processor");
+                if (proc.Count > 0)
+                {
+                    baseClockMhz = proc[0].GetDouble("CurrentClockSpeed");
+                    var wmiLoad = proc[0].GetDouble("LoadPercentage");
+                    if (!double.IsNaN(wmiLoad) && wmiLoad > 0) load = wmiLoad;
+                }
+
+                var perf = Wmi.Query(
+                    "SELECT PercentProcessorPerformance, PercentProcessorTime FROM Win32_PerfFormattedData_Counters_ProcessorInformation WHERE Name='_Total'");
+                if (perf.Count > 0)
+                {
+                    perfPct = perf[0].GetDouble("PercentProcessorPerformance");
+                    var perfTime = perf[0].GetDouble("PercentProcessorTime");
+                    if (!double.IsNaN(perfTime) && perfTime > 0) load = perfTime;
+                }
+            }
+            catch
+            {
+                // 兜底通道异常时保留 NaN，不影响其它读数
+            }
+
+            if (!double.IsNaN(load)) load = Math.Clamp(load, 0, 100);
+
+            if (!double.IsNaN(baseClockMhz) && baseClockMhz > 0)
+            {
+                var clockMhz = !double.IsNaN(perfPct) && perfPct > 0
+                    ? baseClockMhz * perfPct / 100d
+                    : baseClockMhz;
+                clockGhz = clockMhz / 1000d;
+            }
+
+            _fallbackLoad = load;
+            _fallbackClockGhz = clockGhz;
+            return (_fallbackLoad, _fallbackClockGhz);
+        }
     }
 
     /// <summary>LHM 不可用时的温度兜底：ACPI 热区（单位为 0.1K）。</summary>
