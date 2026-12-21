@@ -51,6 +51,9 @@ public sealed class AppSettings
     /// <summary>录屏：编码质量档 key（high/balanced/low）。</summary>
     public string RecorderQuality { get; set; } = "balanced";
 
+    /// <summary>录屏：编码格式 key（h264/hevc/x264）。</summary>
+    public string RecorderCodecKey { get; set; } = "h264";
+
     /// <summary>录屏：采集范围模式（fullscreen/region）。</summary>
     public string RecorderMode { get; set; } = "fullscreen";
 
@@ -107,8 +110,10 @@ public sealed class AppSettings
         loaded.LastNavKey ??= "";
         loaded.RecorderResolutionKey ??= "source";
         loaded.RecorderQuality ??= "balanced";
+        loaded.RecorderCodecKey ??= "h264";
         loaded.RecorderMode ??= "fullscreen";
         loaded.RecorderOutputDir ??= "";
+        if (loaded.RecorderCodecKey is not ("h264" or "hevc" or "x264")) loaded.RecorderCodecKey = "h264";
         if (loaded.RecorderMode is not ("fullscreen" or "region")) loaded.RecorderMode = "fullscreen";
         if (loaded.RecorderRegionW is < 0 or > 7680) loaded.RecorderRegionW = 0;
         if (loaded.RecorderRegionH is < 0 or > 4320) loaded.RecorderRegionH = 0;
