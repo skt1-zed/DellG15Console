@@ -14,9 +14,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>3.6.26</Version>
-    <FileVersion>3.6.26.0</FileVersion>
-    <AssemblyVersion>3.6.26.0</AssemblyVersion>
+    <Version>3.6.27</Version>
+    <FileVersion>3.6.27.0</FileVersion>
+    <AssemblyVersion>3.6.27.0</AssemblyVersion>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <Product>GConsole</Product>
@@ -25,6 +25,11 @@
 
   <ItemGroup>
     <Resource Include="Assets/app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 便携编码器：随输出目录拷贝；单文件发布时解压到运行目录 -->
+    <Content Include="tools\ffmpeg\ffmpeg.exe" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
