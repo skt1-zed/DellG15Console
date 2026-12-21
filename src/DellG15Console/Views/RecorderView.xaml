@@ -1,0 +1,179 @@
+<UserControl x:Class="DellG15Console.Views.RecorderView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent">
+
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <Border Padding="20,2,20,10">
+        <StackPanel>
+
+            <!-- 录制状态 -->
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,9">
+                <StackPanel>
+                    <Grid>
+                        <TextBlock Text="录制状态" Style="{StaticResource H1}" />
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="{StaticResource BadgeBrush}"
+                                CornerRadius="15" Padding="12,6">
+                            <TextBlock Text="{Binding Recorder.ActiveEncoderText}" FontSize="11.5"
+                                       Foreground="{StaticResource TextBrush}" />
+                        </Border>
+                    </Grid>
+
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="{StaticResource InsetBrush}" CornerRadius="10" Padding="14,10" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="时长" Style="{StaticResource Label}" />
+                                <TextBlock Text="{Binding Recorder.ElapsedText}" Style="{StaticResource MetricMid}" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="1" Background="{StaticResource InsetBrush}" CornerRadius="10" Padding="14,10">
+                            <StackPanel>
+                                <TextBlock Text="文件大小" Style="{StaticResource Label}" />
+                                <TextBlock Text="{Binding Recorder.FileSizeText}" Style="{StaticResource MetricMid}" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <TextBlock Text="{Binding Recorder.OutputText}" FontSize="11.5" Margin="0,10,0,0"
+                               Foreground="{StaticResource SubTextBrush}" TextTrimming="CharacterEllipsis" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <Button Content="开始录制" Style="{StaticResource GhostButton}"
+                                Command="{Binding Recorder.StartCommand}" IsEnabled="{Binding Recorder.CanStart}"
+                                Margin="0,0,8,0" />
+                        <Button Content="停止并保存" Style="{StaticResource GhostButton}"
+                                Command="{Binding Recorder.StopCommand}" IsEnabled="{Binding Recorder.CanStop}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Recorder.StatusText}" Style="{StaticResource StatusText}" Margin="0,10,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 采集范围与保存目录 -->
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,9">
+                <StackPanel>
+                    <TextBlock Text="采集范围" Style="{StaticResource H1}" Margin="0,0,0,12" />
+                    <ItemsControl ItemsSource="{Binding Recorder.ModeOptions}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource Chip}" Content="{Binding Label}"
+                                        Command="{Binding SelectCommand}"
+                                        IsEnabled="{Binding DataContext.Recorder.CanStart, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0"
+                                Visibility="{Binding Recorder.IsRegionMode, Converter={StaticResource BoolToVis}}">
+                        <Button Content="框选区域" Style="{StaticResource GhostButton}"
+                                Command="{Binding Recorder.PickRegionCommand}"
+                                IsEnabled="{Binding Recorder.CanStart}" Margin="0,0,10,0" />
+                        <TextBlock Text="{Binding Recorder.RegionText}" Style="{StaticResource Label}" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="保存目录" Style="{StaticResource Label}"
+                                   VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Grid.Column="1" Text="{Binding Recorder.OutputDirText}" FontSize="11.5"
+                                   VerticalAlignment="Center" Foreground="{StaticResource SubTextBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="2" Content="浏览" Style="{StaticResource GhostButton}"
+                                Command="{Binding Recorder.BrowseDirCommand}"
+                                IsEnabled="{Binding Recorder.CanStart}" Margin="10,0,0,0" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- 录制参数 -->
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,9">
+                <StackPanel>
+                    <TextBlock Text="画面分辨率" Style="{StaticResource H1}" Margin="0,0,0,12" />
+                    <ItemsControl ItemsSource="{Binding Recorder.Resolutions}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="3" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource OptionCard}" Command="{Binding SelectCommand}"
+                                        IsEnabled="{Binding DataContext.Recorder.CanStart, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Label}" FontSize="14" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Description}" Style="{StaticResource Dim}" Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,9">
+                <StackPanel>
+                    <TextBlock Text="帧率" Style="{StaticResource H1}" Margin="0,0,0,12" />
+                    <ItemsControl ItemsSource="{Binding Recorder.FpsOptions}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource Chip}" Content="{Binding Label}"
+                                        Command="{Binding SelectCommand}"
+                                        IsEnabled="{Binding DataContext.Recorder.CanStart, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Recorder.SelectedFps.Description}" Style="{StaticResource Dim}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,9">
+                <StackPanel>
+                    <TextBlock Text="编码质量" Style="{StaticResource H1}" Margin="0,0,0,12" />
+                    <ItemsControl ItemsSource="{Binding Recorder.Qualities}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="3" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource OptionCard}" Command="{Binding SelectCommand}"
+                                        IsEnabled="{Binding DataContext.Recorder.CanStart, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Label}" FontSize="14" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Description}" Style="{StaticResource Dim}" Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="优先调用显卡硬编（NVENC / AMF / 系统 MF），编码占用低于 CPU 软编；输出 MP4，保存到自选目录。"
+                               Style="{StaticResource Dim}" Margin="0,10,0,0" />
+                    <TextBlock Text="本机无系统音频回环通道，当前仅录制画面，不含声音。" Style="{StaticResource Dim}" Margin="0,6,0,0" />
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+        </Border>
+    </ScrollViewer>
+</UserControl>
