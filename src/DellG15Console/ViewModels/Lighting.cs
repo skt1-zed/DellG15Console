@@ -87,6 +87,20 @@ public sealed class LightingZone : ObservableObject
         CustomHex = "";
     }
 
+    /// <summary>把本分区统一到指定颜色（色板没有就补一个），用于"全部分区同色"。</summary>
+    public void SyncColor(string hex)
+    {
+        var existing = Swatches.FirstOrDefault(s =>
+            string.Equals(s.Hex, hex, StringComparison.OrdinalIgnoreCase));
+        if (existing is null)
+        {
+            existing = new LightingSwatch(hex, Pick);
+            Swatches.Add(existing);
+        }
+
+        Pick(existing);
+    }
+
     private void Pick(LightingSwatch swatch)
     {
         foreach (var item in Swatches) item.IsSelected = ReferenceEquals(item, swatch);
@@ -152,6 +166,10 @@ public sealed class KeyboardLightingViewModel : ObservableObject
         Modes.Add(new LightingMode("steady", "常亮", "所有分区固定显示当前颜色", SelectMode));
         Modes.Add(new LightingMode("breath", "呼吸", "亮度缓慢起伏后回升，循环往复", SelectMode));
         Modes.Add(new LightingMode("wave", "波浪", "颜色从一侧向另一侧依次流动", SelectMode));
+        Modes.Add(new LightingMode("ripple", "流光", "光带沿键盘方向快速扫过", SelectMode));
+        Modes.Add(new LightingMode("rainbow", "彩虹", "颜色在色谱中循环渐变", SelectMode));
+        Modes.Add(new LightingMode("strobe", "频闪", "按节奏明暗闪烁", SelectMode));
+        Modes.Add(new LightingMode("heat", "随温变色", "颜色随温度由冷转暖，需控制器支持", SelectMode));
 
         _mode = Modes[0];
         _mode.IsSelected = true;
@@ -160,6 +178,7 @@ public sealed class KeyboardLightingViewModel : ObservableObject
         SaveProfileCommand = new RelayCommand(_ => SaveProfile());
         LoadProfileCommand = new RelayCommand(p => LoadProfile(p as LightingProfile));
         DeleteProfileCommand = new RelayCommand(p => DeleteProfile(p as LightingProfile));
+        SyncZonesCommand = new RelayCommand(_ => SyncZones());
 
         foreach (var profile in (AppSettings.Current.LightingProfiles ?? new List<LightingProfile>())) SavedProfiles.Add(profile);
         _applyOnStart = AppSettings.Current.LightingApplyOnStart;
@@ -176,6 +195,18 @@ public sealed class KeyboardLightingViewModel : ObservableObject
     public ICommand SaveProfileCommand { get; }
     public ICommand LoadProfileCommand { get; }
     public ICommand DeleteProfileCommand { get; }
+    public ICommand SyncZonesCommand { get; }
+
+    /// <summary>把所有分区统一到第一分区的颜色。</summary>
+    private void SyncZones()
+    {
+        if (Zones.Count == 0) return;
+
+        var hex = Zones[0].CurrentHex;
+        foreach (var zone in Zones.Skip(1)) zone.SyncColor(hex);
+
+        SetStatus("已将全部分区统一为当前颜色。", "ok");
+    }
 
     public ObservableCollection<LightingProfile> SavedProfiles { get; } = new();
 
