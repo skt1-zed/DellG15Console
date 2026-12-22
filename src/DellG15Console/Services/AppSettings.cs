@@ -121,6 +121,7 @@ public sealed class AppSettings
         loaded.UpdateManifestUrl ??= "";
         loaded.LastNavKey ??= "";
         loaded.RecorderResolutionKey ??= "source";
+        if (loaded.RecorderResolutionKey is not ("source" or "fhd" or "hd")) loaded.RecorderResolutionKey = "source";
         loaded.RecorderAspectKey ??= "source";
         if (loaded.RecorderAspectKey is not ("source" or "16:9" or "16:10" or "4:3" or "1:1" or "9:16")) loaded.RecorderAspectKey = "source";
         loaded.RecorderQuality ??= "balanced";
