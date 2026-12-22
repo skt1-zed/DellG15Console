@@ -450,8 +450,6 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         _micWav = Path.Combine(_tempDir, "mic.wav");
         _audioNotes.Clear();
 
-        StartAudioCaptures();
-
         var codec = SelectedCodec;
         var quality = SelectedQuality;
         var resolution = SelectedResolution;
@@ -473,13 +471,17 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
                 continue;
             }
 
-            // 编码器不可用时 ffmpeg 会在一两秒内退出；存活即认为该编码器可用。
-            await Task.Delay(1200).ConfigureAwait(true);
+            // 音频紧跟视频进程启动，尽量缩小两路起点差；随后并行等待编码器判活。
+            StartAudioCaptures();
+
+            // 编码器不可用时 ffmpeg 会在短时间内退出；存活即认为该编码器可用。
+            await Task.Delay(600).ConfigureAwait(true);
 
             if (process.HasExited)
             {
                 lastError = ReadExitError(process);
                 try { process.Dispose(); } catch { }
+                StopAudioCaptures();
                 continue;
             }
 
@@ -700,10 +702,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         _tick.Stop();
         _elapsed.Stop();
 
-        // 1) 先停音频采集，把 WAV 落盘关闭
-        StopAudioCaptures();
-
-        // 2) 停视频编码进程，写完临时视频的 moov 索引
+        // 1) 先停视频编码进程，写完临时视频的 moov 索引
         try
         {
             process.StandardInput.WriteLine("q");
@@ -720,6 +719,9 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         {
             process.Dispose();
         }
+
+        // 2) 再停音频采集，把 WAV 落盘关闭（音频一直采到视频停止时刻）
+        StopAudioCaptures();
 
         // 3) 合并视频与音频（静音模式直接采用临时视频）
         var merged = MergeAvIfNeeded(out var mergeNote);
@@ -797,13 +799,14 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             wavIndex++;
         }
 
+        // 多路取最长一路（短路补静音），单路直接保留；末端统一重采样归零起点并补静音到视频长度。
         if (inputTags.Count > 1)
         {
-            filters.Add($"{string.Join("", inputTags)}amix=inputs={inputTags.Count}:duration=first:normalize=0[aout]");
+            filters.Add($"{string.Join("", inputTags)}amix=inputs={inputTags.Count}:duration=longest:normalize=0,aresample=async=1:first_pts=0,apad[aout]");
         }
         else
         {
-            filters.Add($"{inputTags[0]}anull[aout]");
+            filters.Add($"{inputTags[0]}aresample=async=1:first_pts=0,apad[aout]");
         }
 
         args.AddRange(new[]
@@ -811,7 +814,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             "-filter_complex", string.Join(";", filters),
             "-map", "0:v", "-map", "[aout]",
             "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
-            "-ar", "44100", "-ac", "2",
+            "-ar", "44100", "-ac", "2", "-shortest",
             "-movflags", "+faststart",
             "\"" + _outputPath + "\""
         });
