@@ -13,6 +13,7 @@ public sealed class AudioCaptureService : IDisposable
     private WasapiCapture? _capture;
     private WaveFileWriter? _writer;
     private readonly string _wavPath;
+    private long _bytesRecorded;
 
     public AudioCaptureService(string wavPath)
     {
@@ -27,6 +28,9 @@ public sealed class AudioCaptureService : IDisposable
 
     /// <summary>采集到的波形格式（供合并阶段参考）。</summary>
     public WaveFormat? Format { get; private set; }
+
+    /// <summary>累计写入波形字节数（不含 WAV 头）。</summary>
+    public long BytesRecorded => _bytesRecorded;
 
     /// <summary>
     /// 启动采集。
@@ -57,8 +61,18 @@ public sealed class AudioCaptureService : IDisposable
 
     private void OnDataAvailable(object? sender, WaveInEventArgs e)
     {
-        if (_writer is not null && e.BytesRecorded > 0)
-            _writer.Write(e.Buffer, 0, e.BytesRecorded);
+        try
+        {
+            if (_writer is not null && e.BytesRecorded > 0)
+            {
+                _writer.Write(e.Buffer, 0, e.BytesRecorded);
+                _bytesRecorded += e.BytesRecorded;
+            }
+        }
+        catch
+        {
+            // 单帧写盘异常不打断采集；落盘结果以最终 WAV 大小为准。
+        }
     }
 
     /// <summary>停止采集并落盘关闭 WAV。</summary>
