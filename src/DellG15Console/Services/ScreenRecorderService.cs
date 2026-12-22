@@ -96,6 +96,8 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     private string _videoTemp = "";
     private string _systemWav = "";
     private string _micWav = "";
+    private bool _systemHadAudio;
+    private bool _micHadAudio;
     private readonly List<string> _audioNotes = new();
 
     public ScreenRecorderService()
@@ -504,6 +506,8 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     /// <summary>按所选音频模式启动系统声 / 麦克风采集；任一路失败则降级并记录说明。</summary>
     private void StartAudioCaptures()
     {
+        _systemHadAudio = false;
+        _micHadAudio = false;
         if (IsAudioMuted) return;
 
         if (IsSystemIncluded)
@@ -512,8 +516,13 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             if (!_systemCapture.Start("loopback"))
             {
                 _audioNotes.Add("系统声音不可用");
+                LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] 系统声采集启动失败: {_systemCapture.Error}\n");
                 try { _systemCapture.Dispose(); } catch { }
                 _systemCapture = null;
+            }
+            else
+            {
+                LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] 系统声采集已启动: {_systemCapture.Format}\n");
             }
         }
 
@@ -523,21 +532,47 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             if (!_micCapture.Start("mic"))
             {
                 _audioNotes.Add("麦克风不可用");
+                LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] 麦克风采集启动失败: {_micCapture.Error}\n");
                 try { _micCapture.Dispose(); } catch { }
                 _micCapture = null;
+            }
+            else
+            {
+                LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] 麦克风采集已启动: {_micCapture.Format}\n");
             }
         }
     }
 
     private void StopAudioCaptures()
     {
+        try
+        {
+            if (_systemCapture is not null)
+            {
+                _systemHadAudio = _systemCapture.BytesRecorded > 0;
+                LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] 系统声停止: 采集字节={_systemCapture.BytesRecorded}, WAV={WavSize(_systemWav)}\n");
+            }
+        }
+        catch { }
         try { _systemCapture?.Stop(); } catch { }
         try { _systemCapture?.Dispose(); } catch { }
         _systemCapture = null;
+        try
+        {
+            if (_micCapture is not null)
+            {
+                _micHadAudio = _micCapture.BytesRecorded > 0;
+                LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] 麦克风停止: 采集字节={_micCapture.BytesRecorded}, WAV={WavSize(_micWav)}\n");
+            }
+        }
+        catch { }
         try { _micCapture?.Stop(); } catch { }
         try { _micCapture?.Dispose(); } catch { }
         _micCapture = null;
     }
+
+    private static long WavSize(string path) =>
+        File.Exists(path) ? new FileInfo(path).Length : 0;
 
     /// <summary>当前音频通道的简短描述（用于状态条）。</summary>
     private string AudioSummary()
@@ -714,8 +749,8 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     private bool MergeAvIfNeeded(out string note)
     {
         note = "";
-        var systemReady = WavReady(_systemWav);
-        var micReady = WavReady(_micWav);
+        var systemReady = _systemHadAudio && WavReady(_systemWav);
+        var micReady = _micHadAudio && WavReady(_micWav);
 
         // 无有效音频：直接把临时视频作为最终文件
         if (!systemReady && !micReady)
@@ -742,12 +777,13 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         var wavIndex = 1;
         var filters = new List<string>();
         var inputTags = new List<string>();
+        const string normalize = "aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo";
 
         if (systemReady)
         {
             args.AddRange(new[] { "-i", "\"" + _systemWav + "\"" });
             var vol = (SystemVol / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-            filters.Add($"[{wavIndex}:a]volume={vol}[s{wavIndex}]");
+            filters.Add($"[{wavIndex}:a]{normalize},volume={vol}[s{wavIndex}]");
             inputTags.Add($"[s{wavIndex}]");
             wavIndex++;
         }
@@ -756,7 +792,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         {
             args.AddRange(new[] { "-i", "\"" + _micWav + "\"" });
             var vol = (MicVol / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-            filters.Add($"[{wavIndex}:a]volume={vol}[m{wavIndex}]");
+            filters.Add($"[{wavIndex}:a]{normalize},volume={vol}[m{wavIndex}]");
             inputTags.Add($"[m{wavIndex}]");
             wavIndex++;
         }
@@ -780,6 +816,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             "\"" + _outputPath + "\""
         });
 
+        var err = new System.Text.StringBuilder();
         try
         {
             var psi = new ProcessStartInfo
@@ -793,35 +830,58 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
                 StandardErrorEncoding = System.Text.Encoding.UTF8
             };
             using var merge = Process.Start(psi);
-            if (merge is null) { note = "合并进程未能启动。"; return false; }
+            if (merge is null) { note = "合并进程未能启动。"; KeepTempOnFailure(); return false; }
+            merge.ErrorDataReceived += (_, e) => { if (e.Data is not null) err.AppendLine(e.Data); };
             merge.BeginErrorReadLine();
             if (!merge.WaitForExit(15000))
             {
                 try { merge.Kill(); } catch { }
                 note = "音频合并超时，已仅保存画面。";
+                LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] 合并超时\n");
+                KeepTempOnFailure();
                 FallbackVideoCopy();
                 return false;
             }
 
-            if (WavReady(_systemWav) && !WavReady(_micWav) && IsMicIncluded)
+            var exitCode = merge.ExitCode;
+            var tail = err.ToString();
+            if (tail.Length > 1500) tail = tail[^1500..];
+            LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] 合并退出码={exitCode} 系统WAV={WavSize(_systemWav)} 麦克风WAV={WavSize(_micWav)}\n{tail}\n");
+
+            if (exitCode != 0)
+            {
+                note = "音频合并出错，已仅保存画面。";
+                KeepTempOnFailure();
+                FallbackVideoCopy();
+                return false;
+            }
+
+            if (systemReady && !micReady && IsMicIncluded)
                 note = "麦克风不可用，仅录制了系统声音。";
-            else if (WavReady(_micWav) && !WavReady(_systemWav) && IsSystemIncluded)
+            else if (micReady && !systemReady && IsSystemIncluded)
                 note = "系统声音不可用，仅录制了麦克风。";
 
             if (File.Exists(_outputPath) && new FileInfo(_outputPath).Length > 0)
                 return true;
 
             note = "音频合并未产出文件，已仅保存画面。";
+            KeepTempOnFailure();
             FallbackVideoCopy();
             return false;
         }
         catch (Exception ex)
         {
             note = "音频合并失败：" + ex.Message + "，已仅保存画面。";
+            LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] 合并异常: {ex.Message}\n");
+            KeepTempOnFailure();
             FallbackVideoCopy();
             return false;
         }
     }
+
+    private bool _keepTempOnFailure;
+
+    private void KeepTempOnFailure() => _keepTempOnFailure = true;
 
     private void FallbackVideoCopy()
     {
@@ -835,6 +895,11 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
     private void CleanupTemp()
     {
+        if (_keepTempOnFailure)
+        {
+            LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] 保留临时目录供核查: {_tempDir}\n");
+            return;
+        }
         try
         {
             if (Directory.Exists(_tempDir))
