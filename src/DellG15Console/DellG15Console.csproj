@@ -14,9 +14,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>3.6.34</Version>
-    <FileVersion>3.6.34.0</FileVersion>
-    <AssemblyVersion>3.6.34.0</AssemblyVersion>
+    <Version>3.6.35</Version>
+    <FileVersion>3.6.35.0</FileVersion>
+    <AssemblyVersion>3.6.35.0</AssemblyVersion>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <Product>GConsole</Product>
