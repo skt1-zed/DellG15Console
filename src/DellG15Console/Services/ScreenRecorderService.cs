@@ -26,6 +26,8 @@ public sealed class RecorderOption : ObservableObject
         string[]? encoderChain = null,
         int bitrateKbps = 0,
         string nvencPreset = "p5",
+        int arWidth = 0,
+        int arHeight = 0,
         Action<RecorderOption>? select = null)
     {
         Key = key;
@@ -37,6 +39,8 @@ public sealed class RecorderOption : ObservableObject
         EncoderChain = encoderChain ?? System.Array.Empty<string>();
         BitrateKbps = bitrateKbps;
         NvencPreset = nvencPreset;
+        ArWidth = arWidth;
+        ArHeight = arHeight;
         SelectCommand = new RelayCommand(_ => select?.Invoke(this));
     }
 
@@ -50,6 +54,10 @@ public sealed class RecorderOption : ObservableObject
     /// <summary>目标分辨率宽高（分辨率档用）。</summary>
     public int Width { get; }
     public int Height { get; }
+
+    /// <summary>目标画面比例分子 / 分母（比例档用，0 表示跟随原始）。</summary>
+    public int ArWidth { get; }
+    public int ArHeight { get; }
 
     public string[] EncoderChain { get; }
     public int BitrateKbps { get; }
@@ -109,6 +117,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
         ModeOptions = BuildModes();
         Resolutions = BuildResolutions(screenW, screenH);
+        AspectRatios = BuildAspectRatios(screenW, screenH);
         FpsOptions = BuildFps();
         Qualities = BuildQualities();
         Codecs = BuildCodecs();
@@ -117,6 +126,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         // 读回上次选择；找不到匹配项就回落到默认
         Select(ModeOptions, ModeOptions.FirstOrDefault(m => m.Key == AppSettings.Current.RecorderMode) ?? ModeOptions[0]);
         Select(Resolutions, Resolutions.FirstOrDefault(r => r.Key == AppSettings.Current.RecorderResolutionKey) ?? Resolutions[0]);
+        Select(AspectRatios, AspectRatios.FirstOrDefault(a => a.Key == AppSettings.Current.RecorderAspectKey) ?? AspectRatios[0]);
         Select(FpsOptions, FpsOptions.FirstOrDefault(f => f.Numeric == AppSettings.Current.RecorderFps) ?? FpsOptions[1]);
         Select(Qualities, Qualities.FirstOrDefault(q => q.Key == AppSettings.Current.RecorderQuality) ?? Qualities[1]);
         Select(Codecs, Codecs.FirstOrDefault(c => c.Key == AppSettings.Current.RecorderCodecKey) ?? Codecs[0]);
@@ -144,6 +154,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
     public IReadOnlyList<RecorderOption> ModeOptions { get; }
     public IReadOnlyList<RecorderOption> Resolutions { get; }
+    public IReadOnlyList<RecorderOption> AspectRatios { get; }
     public IReadOnlyList<RecorderOption> FpsOptions { get; }
     public IReadOnlyList<RecorderOption> Qualities { get; }
     public IReadOnlyList<RecorderOption> Codecs { get; }
@@ -156,6 +167,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
     public RecorderOption SelectedMode { get; private set; } = null!;
     public RecorderOption SelectedResolution { get; private set; } = null!;
+    public RecorderOption SelectedAspect { get; private set; } = null!;
     public RecorderOption SelectedFps { get; private set; } = null!;
     public RecorderOption SelectedQuality { get; private set; } = null!;
     public RecorderOption SelectedCodec { get; private set; } = null!;
@@ -281,6 +293,11 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             SelectedResolution = option;
             AppSettings.Current.RecorderResolutionKey = option.Key;
         }
+        else if (ReferenceEquals(group, AspectRatios))
+        {
+            SelectedAspect = option;
+            AppSettings.Current.RecorderAspectKey = option.Key;
+        }
         else if (ReferenceEquals(group, FpsOptions))
         {
             SelectedFps = option;
@@ -330,6 +347,41 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
                 select: opt => Select(Resolutions, opt)));
 
         return list;
+    }
+
+    private List<RecorderOption> BuildAspectRatios(int w, int h)
+    {
+        var (aw, ah) = Reduce(w, h);
+        var list = new List<RecorderOption>
+        {
+            new("source", $"原始（{aw}:{ah}）", "按屏幕/框选当前比例录制，不强制画幅。",
+                arWidth: aw, arHeight: ah,
+                select: opt => Select(AspectRatios, opt))
+        };
+        list.Add(new("16:9", "16:9", "横屏宽画幅，主流视频平台通用。", arWidth: 16, arHeight: 9,
+            select: opt => Select(AspectRatios, opt)));
+        list.Add(new("16:10", "16:10", "略窄的横屏比例，接近多数笔记本原生屏。", arWidth: 16, arHeight: 10,
+            select: opt => Select(AspectRatios, opt)));
+        list.Add(new("4:3", "4:3", "传统方画幅，画面偏紧凑。", arWidth: 4, arHeight: 3,
+            select: opt => Select(AspectRatios, opt)));
+        list.Add(new("1:1", "1:1", "方形画幅，适合社交媒体配图与短片。", arWidth: 1, arHeight: 1,
+            select: opt => Select(AspectRatios, opt)));
+        list.Add(new("9:16", "9:16", "竖屏画幅，适合手机全屏观看。", arWidth: 9, arHeight: 16,
+            select: opt => Select(AspectRatios, opt)));
+        return list;
+    }
+
+    private static (int Width, int Height) Reduce(int w, int h)
+    {
+        if (w <= 0 || h <= 0) return (16, 9);
+        var g = Gcd(w, h);
+        return (w / g, h / g);
+    }
+
+    private static int Gcd(int a, int b)
+    {
+        while (b != 0) { var t = a % b; a = b; b = t; }
+        return a;
     }
 
     private List<RecorderOption> BuildFps() => new()
@@ -662,13 +714,14 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
                 "-i", "desktop",
             });
 
-            // 区域 + 原始档：保留框选尺寸，不做缩放；其余档统一缩放到目标分辨率并补黑边
-            bool keepSource = IsRegionMode && resolution.Key == "source";
+            // 区域 + 原始分辨率档 + 原始比例：保留框选尺寸，不做缩放；其余情况按目标分辨率/比例缩放到画幅并补黑边
+            var (outW, outH) = ResolveOutputSize(resolution, SelectedAspect);
+            bool keepSource = IsRegionMode && resolution.Key == "source" && SelectedAspect.Key == "source";
             if (!keepSource)
             {
                 var scale =
-                    $"scale={resolution.Width}:{resolution.Height}:force_original_aspect_ratio=decrease," +
-                    $"pad={resolution.Width}:{resolution.Height}:(ow-iw)/2:(oh-ih)/2";
+                    $"scale={outW}:{outH}:force_original_aspect_ratio=decrease," +
+                    $"pad={outW}:{outH}:(ow-iw)/2:(oh-ih)/2";
                 args.AddRange(new[] { "-vf", scale });
             }
 
@@ -961,6 +1014,30 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         "libx264" => "H.264 软件编码",
         _ => encoder
     };
+
+    private (int OutW, int OutH) ResolveOutputSize(RecorderOption resolution, RecorderOption aspect)
+    {
+        int bw, bh;
+        if (resolution.Key == "source")
+        {
+            bw = IsRegionMode ? _regionW : ScreenWidth;
+            bh = IsRegionMode ? _regionH : ScreenHeight;
+        }
+        else
+        {
+            bw = resolution.Width;
+            bh = resolution.Height;
+        }
+
+        if (aspect.Key == "source" || aspect.ArWidth <= 0 || aspect.ArHeight <= 0)
+            return (AlignEven(bw), AlignEven(bh));
+
+        var outH = AlignEven(bh);
+        var outW = AlignEven((int)Math.Round(bh * (double)aspect.ArWidth / aspect.ArHeight));
+        return (Math.Max(2, outW), Math.Max(2, outH));
+    }
+
+    private static int AlignEven(int x) => (x / 2) * 2;
 
     private static string ResolveFfmpeg()
     {
