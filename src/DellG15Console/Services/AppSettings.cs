@@ -45,6 +45,9 @@ public sealed class AppSettings
     /// <summary>录屏：选中的分辨率档位 key（source/fhd/hd）。</summary>
     public string RecorderResolutionKey { get; set; } = "source";
 
+    /// <summary>录屏：画面比例 key（source=跟随屏幕 / 16:9 / 16:10 / 4:3 / 1:1 / 9:16）。</summary>
+    public string RecorderAspectKey { get; set; } = "source";
+
     /// <summary>录屏：帧率（fps）。</summary>
     public int RecorderFps { get; set; } = 30;
 
@@ -118,6 +121,8 @@ public sealed class AppSettings
         loaded.UpdateManifestUrl ??= "";
         loaded.LastNavKey ??= "";
         loaded.RecorderResolutionKey ??= "source";
+        loaded.RecorderAspectKey ??= "source";
+        if (loaded.RecorderAspectKey is not ("source" or "16:9" or "16:10" or "4:3" or "1:1" or "9:16")) loaded.RecorderAspectKey = "source";
         loaded.RecorderQuality ??= "balanced";
         loaded.RecorderCodecKey ??= "h264";
         loaded.RecorderMode ??= "fullscreen";
