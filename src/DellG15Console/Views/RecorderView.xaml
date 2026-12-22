@@ -127,6 +127,27 @@
 
             <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,9">
                 <StackPanel>
+                    <TextBlock Text="画面比例" Style="{StaticResource H1}" Margin="0,0,0,12" />
+                    <ItemsControl ItemsSource="{Binding Recorder.AspectRatios}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource Chip}" Content="{Binding Label}"
+                                        Command="{Binding SelectCommand}"
+                                        IsEnabled="{Binding DataContext.Recorder.CanStart, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Recorder.SelectedAspect.Description}" Style="{StaticResource Dim}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,9">
+                <StackPanel>
                     <TextBlock Text="帧率" Style="{StaticResource H1}" Margin="0,0,0,12" />
                     <ItemsControl ItemsSource="{Binding Recorder.FpsOptions}">
                         <ItemsControl.ItemsPanel>
