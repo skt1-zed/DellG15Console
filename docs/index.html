@@ -342,21 +342,21 @@
 /* ===== 仓库配置：把下面两项改成你的 GitHub 用户名与仓库名 ===== */
 const REPO = { owner: "skt1-zed", repo: "DellG15Console" };
 
-/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.6.35 一致 ===== */
+/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.6.36 一致 ===== */
 const FALLBACK = {
   current: {
-    version: "3.6.35",
+    version: "3.6.36",
     date: "2026-12-22",
-    title: "录屏音画同步修复",
+    title: "录屏声音超前修复",
     machine: "Dell G 系列",
     stack: "WPF · .NET 8 · 单文件自包含 · Windows x64",
     notes: [
-      "修复录屏音画不同步：音频按最长一路混音并补齐到视频长度，消除后半段无声；对齐音视频启动与停止时序，缩短编码器探测等待，降低启动延迟。",
+      "修复录屏声音超前画面：视频先预热出首帧后再启动音频采集，消除音频起点早于画面导致的超前；编码器探测阶段不再反复开关音频设备。",
       "录屏支持系统声与麦克风双通道录音，自动混音封装为 AAC；编码可选 H.264 / H.265 / AV1，不可用时自动回退 H.264。"
     ],
-    exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.35/DellG15Console.exe", size: 111251434, sha256: "ad73348f3184e45f4b2841510a63fe688847bfb28ea4ead1fd340d73779532f3" },
-    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.35/DellG15Console-win-x64.zip", size: 150807120, sha256: "71dfba3e223a2d2fd1c80165dc68d0310ae96eb839a82347e97b7b262c5c255f" },
-    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.35/update-manifest.json" }
+    exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.36/DellG15Console.exe", size: 111251834, sha256: "055b119a7018d330eb2809bd211731b2abb19b9dd3418b3397c5c5fa4d41733c" },
+    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.36/DellG15Console-win-x64.zip", size: 150807477, sha256: "eb2f039e1a6f855dcecaaca12e57d2ab40233ed077b9403e8d892feaf022c4d0" },
+    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.36/update-manifest.json" }
   }
 };
 
