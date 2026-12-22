@@ -662,12 +662,16 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         File.Exists(path) && new FileInfo(path).Length > 44;
 
     private static string DefaultVideoDir() =>
-        Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "GConsole");
 
     private string ResolveOutputDir()
     {
         if (string.IsNullOrWhiteSpace(_outputDir))
-            return DefaultVideoDir();
+        {
+            var def = DefaultVideoDir();
+            try { Directory.CreateDirectory(def); } catch { }
+            return def;
+        }
         try
         {
             Directory.CreateDirectory(_outputDir);
@@ -675,7 +679,9 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         }
         catch
         {
-            return DefaultVideoDir();
+            var def = DefaultVideoDir();
+            try { Directory.CreateDirectory(def); } catch { }
+            return def;
         }
     }
 
