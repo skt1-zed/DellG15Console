@@ -98,6 +98,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     private string _micWav = "";
     private bool _systemHadAudio;
     private bool _micHadAudio;
+    private volatile bool _videoWarm;
     private readonly List<string> _audioNotes = new();
 
     public ScreenRecorderService()
@@ -464,6 +465,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
         foreach (var encoder in chain)
         {
+            _videoWarm = false;
             var process = TryStart(ffmpeg, encoder, resolution, fps, quality, _videoTemp, out var error);
             if (process is null)
             {
@@ -471,19 +473,28 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
                 continue;
             }
 
-            // 音频紧跟视频进程启动，尽量缩小两路起点差；随后并行等待编码器判活。
-            StartAudioCaptures();
-
-            // 编码器不可用时 ffmpeg 会在短时间内退出；存活即认为该编码器可用。
+            // 编码器不可用时 ffmpeg 会在短时间内退出；判活阶段先不启动音频，
+            // 避免编码器回退时反复开关 WASAPI 设备、拉长启动耗时。
             await Task.Delay(600).ConfigureAwait(true);
 
             if (process.HasExited)
             {
                 lastError = ReadExitError(process);
                 try { process.Dispose(); } catch { }
-                StopAudioCaptures();
                 continue;
             }
+
+            // 视频先预热到出首帧，再贴后启动音频采集。
+            // 否则音频起点早于视频第一帧，合并时两路都从 0 对齐，声音会超前画面。
+            await WaitVideoWarm(process, TimeSpan.FromMilliseconds(450)).ConfigureAwait(true);
+            if (process.HasExited)
+            {
+                lastError = ReadExitError(process);
+                try { process.Dispose(); } catch { }
+                continue;
+            }
+
+            StartAudioCaptures();
 
             _process = process;
             _activeEncoder = EncoderDisplayName(encoder);
@@ -503,6 +514,14 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         CleanupTemp();
         StatusText = "编码器启动失败：" + (lastError ?? "本机当前无可用于所选格式的编码通道。");
         StatusKind = "error";
+    }
+
+    /// <summary>等待视频进程已产出首帧（stderr 出现 frame=&gt;0），超时兜底返回。</summary>
+    private async Task WaitVideoWarm(Process process, TimeSpan timeout)
+    {
+        var sw = Stopwatch.StartNew();
+        while (!_videoWarm && !process.HasExited && sw.Elapsed < timeout)
+            await Task.Delay(40).ConfigureAwait(true);
     }
 
     /// <summary>按所选音频模式启动系统声 / 麦克风采集；任一路失败则降级并记录说明。</summary>
@@ -680,7 +699,14 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
             var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
             // 异步排空 stderr：不读会填满重定向管道、反过来阻塞编码器进程。
-            process.ErrorDataReceived += (_, _) => { };
+            // 同时识别首帧输出（frame=>0）作为视频预热就绪信号。
+            process.ErrorDataReceived += (_, ev) =>
+            {
+                if (ev.Data is null) return;
+                var m = System.Text.RegularExpressions.Regex.Match(ev.Data, @"frame=\s*(\d+)");
+                if (m.Success && int.TryParse(m.Groups[1].Value, out var n) && n > 0)
+                    _videoWarm = true;
+            };
             process.Start();
             process.BeginErrorReadLine();
             return process;
