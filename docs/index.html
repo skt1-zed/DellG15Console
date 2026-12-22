@@ -229,7 +229,7 @@
         <span class="feat-emoji">🎥</span>
         <div class="feat-body">
           <h4>内置录屏</h4>
-          <p>支持全屏与区域框选采集，保存目录可自定义；可选 H.264 / H.265 / AV1，系统声与麦克风双通道录音并自动混音，输出 MP4。</p>
+          <p>支持全屏与区域框选采集，保存目录可自定义；画面比例可选原始 / 16:9 / 16:10 / 4:3 / 1:1 / 9:16；编码可选 H.264 / H.265 / AV1，系统声与麦克风双通道录音并自动混音，输出 MP4。</p>
         </div>
       </div>
     </div>
@@ -342,21 +342,21 @@
 /* ===== 仓库配置：把下面两项改成你的 GitHub 用户名与仓库名 ===== */
 const REPO = { owner: "skt1-zed", repo: "DellG15Console" };
 
-/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.6.36 一致 ===== */
+/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.6.37 一致 ===== */
 const FALLBACK = {
   current: {
-    version: "3.6.36",
+    version: "3.6.37",
     date: "2026-12-22",
-    title: "录屏声音超前修复",
+    title: "录屏画面比例",
     machine: "Dell G 系列",
     stack: "WPF · .NET 8 · 单文件自包含 · Windows x64",
     notes: [
-      "修复录屏声音超前画面：视频先预热出首帧后再启动音频采集，消除音频起点早于画面导致的超前；编码器探测阶段不再反复开关音频设备。",
+      "录屏新增画面比例：自动识别屏幕原始比例，可切换 16:9 / 16:10 / 4:3 / 1:1 / 9:16，固定比例按目标画幅补黑边、不裁剪画面；比例选择自动保存。",
       "录屏支持系统声与麦克风双通道录音，自动混音封装为 AAC；编码可选 H.264 / H.265 / AV1，不可用时自动回退 H.264。"
     ],
-    exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.36/DellG15Console.exe", size: 111251834, sha256: "055b119a7018d330eb2809bd211731b2abb19b9dd3418b3397c5c5fa4d41733c" },
-    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.36/DellG15Console-win-x64.zip", size: 150807477, sha256: "eb2f039e1a6f855dcecaaca12e57d2ab40233ed077b9403e8d892feaf022c4d0" },
-    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.36/update-manifest.json" }
+    exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.37/DellG15Console.exe", size: 111253130, sha256: "3a9b574da6fad74095c0814875e1b5f4febc7b328d72abe7c7b29446732b12be" },
+    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.37/DellG15Console-win-x64.zip", size: 150809026, sha256: "14ab55bafbcf22d3a1a469f00dbf196635b461a7a7459397a8ab42ef9f993e" },
+    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.37/update-manifest.json" }
   }
 };
 
