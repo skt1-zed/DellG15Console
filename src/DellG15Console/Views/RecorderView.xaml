@@ -169,7 +169,8 @@
                     </ItemsControl>
 
                     <Grid Margin="0,12,0,0" Visibility="{Binding Recorder.IsSystemIncluded, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="系统声" Style="{StaticResource Label}" Width="64" VerticalAlignment="Center" />
+                        <TextBlock Text="系统声" Style="{StaticResource Label}" Width="64" TextAlignment="Left"
+                                   HorizontalAlignment="Left" VerticalAlignment="Center" />
                         <Slider Style="{StaticResource AccentSlider}" Margin="64,0,64,0" Minimum="0" Maximum="100"
                                 Value="{Binding Recorder.SystemVol, Mode=TwoWay}" TickFrequency="5" IsSnapToTickEnabled="True" />
                         <TextBlock Text="{Binding Recorder.SystemVol, StringFormat={}{0}%}" HorizontalAlignment="Right"
@@ -177,7 +178,8 @@
                     </Grid>
 
                     <Grid Margin="0,8,0,0" Visibility="{Binding Recorder.IsMicIncluded, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="麦克风" Style="{StaticResource Label}" Width="64" VerticalAlignment="Center" />
+                        <TextBlock Text="麦克风" Style="{StaticResource Label}" Width="64" TextAlignment="Left"
+                                   HorizontalAlignment="Left" VerticalAlignment="Center" />
                         <Slider Style="{StaticResource AccentSlider}" Margin="64,0,64,0" Minimum="0" Maximum="100"
                                 Value="{Binding Recorder.MicVol, Mode=TwoWay}" TickFrequency="5" IsSnapToTickEnabled="True" />
                         <TextBlock Text="{Binding Recorder.MicVol, StringFormat={}{0}%}" HorizontalAlignment="Right"
