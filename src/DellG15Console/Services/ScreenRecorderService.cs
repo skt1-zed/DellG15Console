@@ -661,6 +661,18 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     private static bool WavReady(string path) =>
         File.Exists(path) && new FileInfo(path).Length > 44;
 
+    /// <summary>
+    /// 混流等待预算：视频流直接 copy、仅音频重编码并做 faststart 索引重排，
+    /// 耗时随录像时长/文件体积增长。固定 15 秒会在长录像或慢速磁盘上误杀合并、
+    /// 回退成无声画面，因此按录制时长放宽：30 秒起步、约 1 倍时长预算、10 分钟封顶。
+    /// </summary>
+    private int ResolveMergeTimeoutMs()
+    {
+        var recordedMs = _elapsed.ElapsedMilliseconds;
+        var budget = 30_000 + recordedMs;
+        return (int)Math.Clamp(budget, 30_000, 600_000);
+    }
+
     private static string DefaultVideoDir() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "GConsole");
 
@@ -722,12 +734,24 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
             // 区域 + 原始分辨率档 + 原始比例：保留框选尺寸，不做缩放；其余情况按目标分辨率/比例缩放到画幅并补黑边
             var (outW, outH) = ResolveOutputSize(resolution, SelectedAspect);
-            bool keepSource = IsRegionMode && resolution.Key == "source" && SelectedAspect.Key == "source";
-            if (!keepSource)
+            bool sourceLike = resolution.Key == "source" && SelectedAspect.Key == "source";
+            // 原始区域尺寸本就是偶数时完全直通，零缩放开销；奇数尺寸仍需偶数化（yuv420p 要求宽高为偶数）
+            bool passthrough = IsRegionMode && sourceLike
+                && outW == _regionW && outH == _regionH;
+            if (!passthrough)
             {
-                var scale =
-                    $"scale={outW}:{outH}:force_original_aspect_ratio=decrease," +
-                    $"pad={outW}:{outH}:(ow-iw)/2:(oh-ih)/2";
+                string scale;
+                if (IsRegionMode && sourceLike)
+                {
+                    // 仅把奇数宽高向下对齐到偶数，不补黑边、不改变画面比例
+                    scale = $"scale={outW}:{outH}";
+                }
+                else
+                {
+                    scale =
+                        $"scale={outW}:{outH}:force_original_aspect_ratio=decrease," +
+                        $"pad={outW}:{outH}:(ow-iw)/2:(oh-ih)/2";
+                }
                 args.AddRange(new[] { "-vf", scale });
             }
 
@@ -921,11 +945,12 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             if (merge is null) { note = "合并进程未能启动。"; KeepTempOnFailure(); return false; }
             merge.ErrorDataReceived += (_, e) => { if (e.Data is not null) err.AppendLine(e.Data); };
             merge.BeginErrorReadLine();
-            if (!merge.WaitForExit(15000))
+            var mergeTimeoutMs = ResolveMergeTimeoutMs();
+            if (!merge.WaitForExit(mergeTimeoutMs))
             {
                 try { merge.Kill(); } catch { }
                 note = "音频合并超时，已仅保存画面。";
-                LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] 合并超时\n");
+                LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] 合并超时({mergeTimeoutMs}ms)\n");
                 KeepTempOnFailure();
                 FallbackVideoCopy();
                 return false;
