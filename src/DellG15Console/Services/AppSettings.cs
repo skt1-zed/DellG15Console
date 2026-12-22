@@ -66,7 +66,7 @@ public sealed class AppSettings
     public int RecorderRegionW { get; set; }
     public int RecorderRegionH { get; set; }
 
-    /// <summary>录屏：输出目录（空表示桌面）。</summary>
+    /// <summary>录屏：输出目录（空表示此电脑\视频\GConsole）。</summary>
     public string RecorderOutputDir { get; set; } = "";
 
     /// <summary>录屏：音频来源（mute=静音 / system=仅系统声 / mic=仅麦克风 / systemmic=系统声+麦克风）。</summary>
