@@ -258,7 +258,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Text="输出 MP4，保存到自选目录；画质档位、编码格式与音频来源均可按需选择。"
+                    <TextBlock Text="输出 MP4，默认保存到此电脑\视频\GConsole，可自选目录；画质档位、编码格式与音频来源均可按需选择。"
                                Style="{StaticResource Dim}" Margin="0,10,0,0" />
                     <TextBlock Text="音频以 AAC 编码封装进 MP4；所选音频源不可用时会自动降级为仅画面。" Style="{StaticResource Dim}" Margin="0,6,0,0" />
                 </StackPanel>
