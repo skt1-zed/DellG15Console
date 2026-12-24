@@ -165,7 +165,7 @@
   <!-- ===== Hero ===== -->
   <div class="hero">
     <h1 id="heroTitle">GConsole</h1>
-    <p id="heroSub">专为 Dell G 系列游戏本打造的轻量级、本地独立硬件控制台：实时监测温度 / 功耗 / 风扇，切换散热、背光与充电策略；单文件、免安装，平时不联网。</p>
+    <p id="heroSub">专为 Dell G 系列游戏本打造的轻量级、本地独立硬件控制台：实时监测温度 / 功耗 / 风扇，切换散热、背光与充电策略；便携整包、免安装，平时不联网。</p>
     <div class="meta" id="heroMeta"></div>
     <div class="hero-actions">
       <a class="hero-btn primary" id="heroDownload" href="#" target="_blank" rel="noopener"><span id="heroDownloadLabel">下载最新版</span></a>
@@ -187,7 +187,7 @@
         <span class="feat-emoji">⚡</span>
         <div class="feat-body">
           <h4>轻量离线</h4>
-          <p>原生 WPF + .NET 8 单文件，免安装、无后台常驻服务；日常不联网、无需账号，断网也能正常管控。</p>
+          <p>原生 WPF + .NET 10 便携整包，免安装、无后台常驻服务；日常不联网、无需账号，断网也能正常管控。</p>
         </div>
       </div>
       <div class="feat-item">
@@ -241,7 +241,7 @@
     <div class="env-list">
       <div class="env-item"><span class="k">适用机型</span><span class="v">Dell G 系列游戏本。</span></div>
       <div class="env-item"><span class="k">系统要求</span><span class="v">Windows 10 / 11，64 位（x64）。</span></div>
-      <div class="env-item"><span class="k">部署方式</span><span class="v">单文件自包含，解压即用，目标机无需预装 .NET 运行时。</span></div>
+      <div class="env-item"><span class="k">部署方式</span><span class="v">便携整包自包含，解压即用，目标机无需预装 .NET 运行时。</span></div>
     </div>
   </section>
 
@@ -249,7 +249,7 @@
   <section id="run">
     <div class="sec-title">📦 安装运行</div>
     <div class="info-card run-card">
-      <p>下载下方 zip 压缩包并解压，右键 <code>DellG15Console.exe</code> 选择「以管理员身份运行」即可；未提权时进入只读模式，CPU 温度/功耗/实时频率可能受限，写操作置灰。程序为单文件自包含，目标机无需安装 .NET 运行时。</p>
+      <p>下载下方 zip 压缩包并解压，运行 <code>DellG15Console.exe</code>（可右键选择「以管理员身份运行」）即可；未提权时进入只读模式，CPU 温度/功耗/实时频率可能受限，写操作置灰。整包自包含，目标机无需安装 .NET 运行时。</p>
     </div>
   </section>
 
@@ -262,7 +262,7 @@
       <div class="cmp-cell cmp-head awcc">AWCC 官方套件<span class="sub">成套生态 · 功能面更广</span></div>
 
       <div class="cmp-cell cmp-dim">安装形态</div>
-      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">单文件免安装</span><p>约 64 MB，下载即用；不注册后台服务，删除即清理干净。</p></div></div></div>
+      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">整包免安装</span><p>解压即用；不注册后台服务，删除即清理干净。</p></div></div></div>
       <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">成套官方套件</span><p>需完整安装并注册多个后台组件与配套服务。</p></div></div></div>
 
       <div class="cmp-cell cmp-dim">资源占用</div>
@@ -334,7 +334,7 @@
 </main>
 
 <footer class="wrap">
-  <p>产物为 Windows x64 · .NET 8 单文件自包含；下载后请核对 SHA256 与版本信息一致。</p>
+  <p>产物为 Windows x64 · .NET 10 便携整包；下载后请核对 SHA256 与版本信息一致。</p>
   <p>版本与下载文件来自 GitHub Releases，更新在仓库发布页维护。</p>
 </footer>
 
@@ -342,21 +342,21 @@
 /* ===== 仓库配置：把下面两项改成你的 GitHub 用户名与仓库名 ===== */
 const REPO = { owner: "skt1-zed", repo: "DellG15Console" };
 
-/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.6.39 一致 ===== */
+/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.7.0 一致 ===== */
 const FALLBACK = {
   current: {
-    version: "3.6.39",
-    date: "2026-12-22",
-    title: "录屏稳定性修复",
+    version: "3.7.0",
+    date: "2026-12-24",
+    title: "录屏设备选择与能力自适应",
     machine: "Dell G 系列",
-    stack: "WPF · .NET 8 · 单文件自包含 · Windows x64",
+    stack: "WPF · .NET 10 · 便携整包 · Windows x64",
     notes: [
-      "修复区域框选为奇数像素尺寸时录制无法启动的问题；长录像音视频合并超时改为按录制时长动态放宽，避免慢速磁盘上合并被中断而丢失声音；补全录屏分辨率配置的合法性校验。",
-      "录屏默认保存到此电脑\\视频\\GConsole，支持系统声与麦克风双通道录音、自动混音，编码可选 H.264 / H.265 / AV1。"
+      "录屏可分别选择系统声 / 麦克风采集设备并记忆；编码、分辨率、比例、帧率按本机显示器与显卡能力自适应。",
+      "优化录屏界面、预览窗与悬浮停止窗；修复区域框选、长录像合并超时与分辨率配置校验等问题。"
     ],
-    exe:    { name: "DellG15Console.exe",         url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.39/DellG15Console.exe", size: 111253350, sha256: "a87e8f79b9d80aaa5fd4d96068175bbd78686e51c529bf29cf318b910bc2286f" },
-    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.39/DellG15Console-win-x64.zip", size: 150809301, sha256: "38ecdc29b7f140e491aeb313e2d1c6fdfc638c7782a275488c08e8b8fd477313" },
-    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.6.39/update-manifest.json" }
+    exe:    { name: "", url: "", size: 0, sha256: "" },
+    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.0/DellG15Console-win-x64.zip", size: 149658449, sha256: "1351bd7699bb5caf1c93a282f982e873dfe5ecd5a042104c31e57a821d8d9b1d" },
+    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.0/update-manifest.json" }
   }
 };
 
@@ -443,14 +443,15 @@ function render(){
   const heroDl = document.getElementById("heroDownload");
   const heroDlLabel = document.getElementById("heroDownloadLabel");
   const releaseLatest = `https://github.com/${REPO.owner}/${REPO.repo}/releases/latest`;
-  heroDl.href = c.exe.url || releaseLatest;
+  heroDl.href = c.exe.url || c.zip.url || releaseLatest;
   heroDlLabel.textContent = c.version ? `下载最新版 v${c.version}` : "下载最新版";
 
-  const cards = [
-    { primary:true,  head:"主程序 exe",      desc:"单文件自包含，下载后直接运行。", f:c.exe,   label:"下载 exe" },
-    { primary:false, head:"完整安装包 zip",  desc:"含主程序、图标、说明与清理脚本（不含自检程序）。", f:c.zip, label:"下载 zip" },
-    { primary:false, head:"更新清单",        desc:"应用内检查更新使用的清单 JSON。", f:c.manifest, label:"查看清单" }
-  ];
+  const cards = [];
+  if (c.exe.url) {
+    cards.push({ primary:true,  head:"主程序 exe",      desc:"单文件自包含，下载后直接运行。", f:c.exe,   label:"下载 exe" });
+  }
+  cards.push({ primary:!c.exe.url, head:"完整安装包 zip", desc:"便携整包，解压后运行主程序；含图标、说明与清理脚本。", f:c.zip, label:"下载 zip" });
+  cards.push({ primary:false, head:"更新清单",        desc:"应用内检查更新使用的清单 JSON。", f:c.manifest, label:"查看清单" });
   document.getElementById("downloadCards").innerHTML = cards.map(card => {
     const f = card.f;
     const meta = f.size ? `<span class="k">大小：${esc(fmtSize(f.size))}</span>` : "";
@@ -471,13 +472,14 @@ function render(){
     ["发布日期", c.date || "—"],
     ["适用机型", c.machine],
     ["技术栈", c.stack],
-    ["exe 大小", c.exe.size ? fmtSize(c.exe.size) : "—"],
     ["zip 大小", c.zip.size ? fmtSize(c.zip.size) : "—"]
   ];
+  const exeSizeRow = c.exe.size ? `<div class="info-row"><span class="k">exe 大小</span><span class="v">${fmtSize(c.exe.size)}</span></div>` : "";
+  const exeShaRow = c.exe.sha256 ? `<div class="info-row"><span class="k">exe SHA256</span><span class="v hash">${esc(shortSha(c.exe.sha256))}</span></div>` : "";
   document.getElementById("infoCard").innerHTML =
     `<h3 style="font-size:15px;margin-bottom:10px">${esc(c.title)}</h3>` +
     infoRows.map(([k,v]) => `<div class="info-row"><span class="k">${k}</span><span class="v">${esc(v)}</span></div>`).join("") +
-    `<div class="info-row"><span class="k">exe SHA256</span><span class="v hash">${c.exe.sha256 ? esc(shortSha(c.exe.sha256)) : "—"}</span></div>` +
+    exeSizeRow + exeShaRow +
     `<div class="info-row"><span class="k">zip SHA256</span><span class="v hash">${c.zip.sha256 ? esc(shortSha(c.zip.sha256)) : "—"}</span></div>`;
 
   document.getElementById("infoNotes").innerHTML =
