@@ -29,11 +29,10 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
                         <!-- 温度 -->
-                        <StackPanel Grid.Column="0" Width="196">
+                        <StackPanel Grid.Column="0" Width="Auto" MaxWidth="196">
                             <TextBlock Text="CPU" Style="{StaticResource Label}" />
                             <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                                 <TextBlock Text="{Binding Hub.CpuTempText}">
@@ -96,26 +95,6 @@
                             </StackPanel>
                         </Grid>
 
-                        <!-- 曲线：可切换温度 / 功耗 / 占用 / 频率 / 风扇 -->
-                        <StackPanel Grid.Column="2" Width="250">
-                            <ItemsControl ItemsSource="{Binding Hub.CpuMetrics}" HorizontalAlignment="Right" Margin="0,0,0,0">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel Orientation="Horizontal" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Style="{StaticResource Chip}" Command="{Binding SelectCommand}"
-                                                FontSize="11" Padding="7,2" Margin="0,0,5,0" Content="{Binding Label}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <Border Height="64" Margin="0,6,0,0" CornerRadius="8" Background="{StaticResource InsetBrush}">
-                                <controls:Sparkline Values="{Binding Hub.CpuActiveSeries}" Height="64" Margin="6,8"
-                                                    Stroke="{StaticResource AccentBrush}" StrokeThickness="2" />
-                            </Border>
-                        </StackPanel>
                     </Grid>
                 </Grid>
             </Border>
@@ -126,10 +105,9 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <StackPanel Grid.Column="0" Width="196">
+                    <StackPanel Grid.Column="0" Width="Auto" MaxWidth="196">
                         <TextBlock Text="GPU" Style="{StaticResource Label}" />
                         <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                             <TextBlock Text="{Binding Hub.GpuTempText}">
@@ -190,26 +168,6 @@
                                        TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                         </StackPanel>
                     </Grid>
-
-                    <StackPanel Grid.Column="2" Width="250">
-                        <ItemsControl ItemsSource="{Binding Hub.GpuMetrics}" HorizontalAlignment="Right" Margin="0,0,0,0">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Style="{StaticResource Chip}" Command="{Binding SelectCommand}"
-                                            FontSize="11" Padding="7,2" Margin="0,0,5,0" Content="{Binding Label}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Border Height="64" Margin="0,6,0,0" CornerRadius="8" Background="{StaticResource InsetBrush}">
-                            <controls:Sparkline Values="{Binding Hub.GpuActiveSeries}" Height="64" Margin="6,8"
-                                                Stroke="{StaticResource GoodBrush}" StrokeThickness="2" />
-                        </Border>
-                    </StackPanel>
                 </Grid>
             </Border>
 
@@ -376,10 +334,13 @@
             <Border Grid.Row="3" Style="{StaticResource Card}" Margin="0,9,0,0" Padding="16,12">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="207*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="209*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="237*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="139*" />
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0">
@@ -388,21 +349,22 @@
                                    Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
-                    <StackPanel Grid.Column="1">
+                    <StackPanel Grid.Column="2">
                         <TextBlock Text="显卡" Style="{StaticResource Label}" />
                         <TextBlock Text="{Binding Hub.GpuNameText}" FontSize="12.5" Margin="0,4,0,0"
                                    Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
-                    <StackPanel Grid.Column="2">
+                    <StackPanel Grid.Column="4">
                         <TextBlock Text="内存" Style="{StaticResource Label}" />
                         <TextBlock Text="{Binding MemoryBrief}" FontSize="12.5" Margin="0,4,0,0"
                                    Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
-                    <StackPanel Grid.Column="3">
+                    <StackPanel Grid.Column="6">
                         <TextBlock Text="BIOS" Style="{StaticResource Label}" />
-                        <TextBlock FontSize="12.5" Margin="0,4,0,0" Foreground="{StaticResource TextBrush}">
+                        <TextBlock FontSize="12.5" Margin="0,4,0,0" Foreground="{StaticResource TextBrush}"
+                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
                             <Run Text="{Binding Device.BiosVersion, Mode=OneWay}" />
                             <Run Text=" · " />
                             <Run Text="{Binding Device.BiosDate, Mode=OneWay}" />
