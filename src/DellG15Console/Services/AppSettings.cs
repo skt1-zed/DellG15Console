@@ -78,6 +78,21 @@ public sealed class AppSettings
     /// <summary>录屏：麦克风音量（0-100）。</summary>
     public int RecorderMicVol { get; set; } = 80;
 
+    /// <summary>录屏：声音延后校准毫秒数。正值把声音推后（声音超前画面时调大），负值把声音提前（声音滞后画面时调小）。</summary>
+    public int RecorderAudioDelayMs { get; set; } = 0;
+
+    /// <summary>录屏：是否把鼠标指针画进画面（WGC DrawCursor）。</summary>
+    public bool RecorderCaptureCursor { get; set; } = true;
+
+    /// <summary>录屏：所选显示器标识（Display.Id）；空表示主屏/回落首个显示器。</summary>
+    public string RecorderDisplayId { get; set; } = "";
+
+    /// <summary>录屏：系统声（loopback）采集设备 ID；空表示系统默认回放设备。</summary>
+    public string RecorderSystemDeviceId { get; set; } = "";
+
+    /// <summary>录屏：麦克风采集设备 ID；空表示系统默认录音设备。</summary>
+    public string RecorderMicDeviceId { get; set; } = "";
+
     /// <summary>是否自动跟随固件里的散热档位。</summary>
     public bool FollowExternal { get; set; }
 
@@ -132,6 +147,7 @@ public sealed class AppSettings
         if (loaded.RecorderAudioMode is not ("mute" or "system" or "mic" or "systemmic")) loaded.RecorderAudioMode = "systemmic";
         if (loaded.RecorderSystemVol is < 0 or > 100) loaded.RecorderSystemVol = 80;
         if (loaded.RecorderMicVol is < 0 or > 100) loaded.RecorderMicVol = 80;
+        if (loaded.RecorderAudioDelayMs is < -500 or > 2000) loaded.RecorderAudioDelayMs = 0;
         if (loaded.RecorderCodecKey is not ("h264" or "hevc" or "av1")) loaded.RecorderCodecKey = "h264";
         if (loaded.RecorderMode is not ("fullscreen" or "region")) loaded.RecorderMode = "fullscreen";
         if (loaded.RecorderRegionW is < 0 or > 7680) loaded.RecorderRegionW = 0;
@@ -139,6 +155,9 @@ public sealed class AppSettings
         if (loaded.RecorderRegionX < 0) loaded.RecorderRegionX = 0;
         if (loaded.RecorderRegionY < 0) loaded.RecorderRegionY = 0;
         if (loaded.RecorderFps is < 1 or > 120) loaded.RecorderFps = 30;
+        loaded.RecorderDisplayId ??= "";
+        loaded.RecorderSystemDeviceId ??= "";
+        loaded.RecorderMicDeviceId ??= "";
 
         // 间隔给了 0 / 负值或越界值时回落到默认 1 秒，避免定时器拿到非法间隔
         if (loaded.IntervalMs is < 200 or > 10000) loaded.IntervalMs = 1000;
@@ -151,11 +170,16 @@ public sealed class AppSettings
         try
         {
             System.IO.Directory.CreateDirectory(Directory);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            var json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
+            // 先写同目录临时文件再原子替换，避免写到一半断电/崩溃留下截断的 settings.json
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, json);
+            File.Move(tmp, FilePath, overwrite: true);
         }
         catch
         {
             // 写不进去（权限/磁盘）只影响记忆，不影响本次开关生效
+            try { if (File.Exists(FilePath + ".tmp")) File.Delete(FilePath + ".tmp"); } catch { }
         }
     }
 }
