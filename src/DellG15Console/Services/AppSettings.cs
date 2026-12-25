@@ -129,41 +129,51 @@ public sealed class AppSettings
         foreach (var profile in loaded.LightingProfiles)
         {
             profile.Colors ??= new();
-            profile.Name ??= "";
-            profile.Mode ??= "steady";
+            profile.Name = NormalizeText(profile.Name);
+            profile.Mode = NormalizeText(profile.Mode);
+            if (profile.Mode.Length == 0) profile.Mode = "steady";
         }
-        loaded.LightingAutoProfile ??= "";
-        loaded.UpdateManifestUrl ??= "";
-        loaded.LastNavKey ??= "";
-        loaded.RecorderResolutionKey ??= "source";
+        loaded.LightingAutoProfile = NormalizeText(loaded.LightingAutoProfile);
+        loaded.UpdateManifestUrl = NormalizeText(loaded.UpdateManifestUrl);
+        loaded.LastNavKey = NormalizeText(loaded.LastNavKey);
+        if (loaded.LastNavKey is not ("overview" or "performance" or "recorder" or "battery" or "devices" or "system" or "settings"))
+            loaded.LastNavKey = "";
+
+        loaded.RecorderResolutionKey = NormalizeText(loaded.RecorderResolutionKey);
         if (loaded.RecorderResolutionKey is not ("source" or "fhd" or "hd")) loaded.RecorderResolutionKey = "source";
-        loaded.RecorderAspectKey ??= "source";
+        loaded.RecorderAspectKey = NormalizeText(loaded.RecorderAspectKey);
         if (loaded.RecorderAspectKey is not ("source" or "16:9" or "16:10" or "4:3" or "1:1" or "9:16")) loaded.RecorderAspectKey = "source";
-        loaded.RecorderQuality ??= "balanced";
-        loaded.RecorderCodecKey ??= "h264";
-        loaded.RecorderMode ??= "fullscreen";
-        loaded.RecorderOutputDir ??= "";
-        loaded.RecorderAudioMode ??= "systemmic";
+        loaded.RecorderQuality = NormalizeText(loaded.RecorderQuality);
+        if (loaded.RecorderQuality is not ("high" or "balanced" or "low")) loaded.RecorderQuality = "balanced";
+        loaded.RecorderCodecKey = NormalizeText(loaded.RecorderCodecKey);
+        if (loaded.RecorderCodecKey is not ("h264" or "hevc" or "av1")) loaded.RecorderCodecKey = "h264";
+        loaded.RecorderMode = NormalizeText(loaded.RecorderMode);
+        if (loaded.RecorderMode is not ("fullscreen" or "region")) loaded.RecorderMode = "fullscreen";
+        loaded.RecorderOutputDir = NormalizeText(loaded.RecorderOutputDir);
+        loaded.RecorderAudioMode = NormalizeText(loaded.RecorderAudioMode);
         if (loaded.RecorderAudioMode is not ("mute" or "system" or "mic" or "systemmic")) loaded.RecorderAudioMode = "systemmic";
         if (loaded.RecorderSystemVol is < 0 or > 100) loaded.RecorderSystemVol = 80;
         if (loaded.RecorderMicVol is < 0 or > 100) loaded.RecorderMicVol = 80;
         if (loaded.RecorderAudioDelayMs is < -500 or > 2000) loaded.RecorderAudioDelayMs = 0;
-        if (loaded.RecorderCodecKey is not ("h264" or "hevc" or "av1")) loaded.RecorderCodecKey = "h264";
-        if (loaded.RecorderMode is not ("fullscreen" or "region")) loaded.RecorderMode = "fullscreen";
         if (loaded.RecorderRegionW is < 0 or > 7680) loaded.RecorderRegionW = 0;
         if (loaded.RecorderRegionH is < 0 or > 4320) loaded.RecorderRegionH = 0;
         if (loaded.RecorderRegionX < 0) loaded.RecorderRegionX = 0;
         if (loaded.RecorderRegionY < 0) loaded.RecorderRegionY = 0;
-        if (loaded.RecorderFps is < 1 or > 120) loaded.RecorderFps = 30;
-        loaded.RecorderDisplayId ??= "";
-        loaded.RecorderSystemDeviceId ??= "";
-        loaded.RecorderMicDeviceId ??= "";
+        // 合法帧率档位与录屏页 BuildFps 保持一致：24 / 30 / 60；其余值一律回落 30
+        if (loaded.RecorderFps is not (24 or 30 or 60)) loaded.RecorderFps = 30;
+        loaded.RecorderDisplayId = NormalizeText(loaded.RecorderDisplayId);
+        loaded.RecorderSystemDeviceId = NormalizeText(loaded.RecorderSystemDeviceId);
+        loaded.RecorderMicDeviceId = NormalizeText(loaded.RecorderMicDeviceId);
 
         // 间隔给了 0 / 负值或越界值时回落到默认 1 秒，避免定时器拿到非法间隔
         if (loaded.IntervalMs is < 200 or > 10000) loaded.IntervalMs = 1000;
 
         return loaded;
     }
+
+    /// <summary>字符串归一：null / 纯空白回落空串，其余去首尾空格；路径与选项 key 共用同一规则。</summary>
+    private static string NormalizeText(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? "" : value.Trim();
 
     public void Save()
     {
