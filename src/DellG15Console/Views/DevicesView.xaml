@@ -217,7 +217,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
-                                               Foreground="{StaticResource TextBrush}" />
+                                               Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
                                     <Button Grid.Column="1" Content="套用" Style="{StaticResource GhostButton}"
                                             Command="{Binding DataContext.Lighting.LoadProfileCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                             CommandParameter="{Binding}" Margin="0,0,6,0" />
@@ -329,9 +329,9 @@
 
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Title}" FontSize="13.5" Foreground="{StaticResource TextBrush}"
-                                                   VerticalAlignment="Center" />
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding StatusText}" Style="{StaticResource StatusText}" FontSize="11"
-                                                   Margin="10,0,0,0" VerticalAlignment="Center" />
+                                                   Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
 
                                     <ItemsControl Grid.Column="1" ItemsSource="{Binding Options}" VerticalAlignment="Center">
