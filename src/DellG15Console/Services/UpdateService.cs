@@ -9,8 +9,10 @@ using System.Text.Json;
 namespace DellG15Console.Services;
 
 /// <summary>
-/// 更新清单：一个放在网上的 JSON 文件，描述最新版本在哪、多大、指纹是什么。
-/// 例：{ "version": "3.4.0", "url": "https://…/DellG15Console.exe",
+/// 更新清单：一个放在网上的 JSON 文件，描述最新整包在哪、多大、指纹是什么。
+/// url 指向便携整包 zip（根内含 bin / data / obs-plugins / tools），
+/// sha256 / size 对应该 zip 整包；下载校验通过后退出进程、解压覆盖安装根再拉起。
+/// 例：{ "version": "3.8.0", "url": "https://…/GConsole-3.8.0.zip",
 ///       "sha256": "…64位十六进制…", "size": 67330000, "notes": "新增版本更新" }
 /// </summary>
 public sealed class UpdateManifest
@@ -23,9 +25,11 @@ public sealed class UpdateManifest
 }
 
 /// <summary>
-/// 检查更新 / 下载新版 / 自我替换。
+/// 检查更新 / 下载新版整包 / 退出后解压覆盖。
 /// 平时不联网：只有用户点「检查更新」「下载并安装」才发请求。
-/// 下载后必须通过 SHA256 校验才允许替换（大文件下载常被截断，不能只看下完没报错）。
+/// 下载后必须通过 SHA256 校验才允许覆盖（大文件下载常被截断，不能只看下完没报错）。
+/// 产物是散文件自包含整包（exe + 托管 dll + 运行库 + obs 插件/数据），
+/// 单换 exe 覆盖不到 dll/插件，因此更新以 zip 整包镜像覆盖安装根的程序子目录。
 /// </summary>
 public static class UpdateService
 {
@@ -134,8 +138,8 @@ public static class UpdateService
     }
 
     /// <summary>
-    /// 把新版 exe 下载到本地暂存目录并校验。CDN 偶发截断，自动重试最多 3 次。
-    /// 返回暂存文件路径；任何一次校验不过都不会返回成功。
+    /// 把新版整包 zip 下载到本地暂存目录并校验。CDN 偶发截断，自动重试最多 3 次。
+    /// 返回暂存 zip 路径；任何一次校验不过都不会返回成功。
     /// </summary>
     public static async Task<string> DownloadAsync(UpdateManifest manifest, IProgress<string>? progress = null, CancellationToken ct = default)
     {
@@ -154,7 +158,7 @@ public static class UpdateService
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "DellG15Console", "update");
         Directory.CreateDirectory(stageDir);
-        var staged = Path.Combine(stageDir, "DellG15Console.new.exe");
+        var staged = Path.Combine(stageDir, "GConsole.new.zip");
 
         Exception? last = null;
         for (var attempt = 1; attempt <= 3; attempt++)
@@ -196,21 +200,27 @@ public static class UpdateService
     }
 
     /// <summary>
-    /// 清理暂存目录里的残留下载与替换脚本。更新失败 / 中断后调用，
-    /// 避免下次更新拿到上一轮留下的残缺 .new.exe 或旧 cmd。
+    /// 清理暂存目录里的残留整包 zip、解压临时目录与替换脚本。更新失败 / 中断后调用，
+    /// 避免下次更新拿到上一轮留下的残缺 .new.zip、解压暂存或旧 cmd。
     /// </summary>
     public static void CleanupStaging()
     {
         try
         {
-            var stageDir = Path.Combine(
+            var root = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "DellG15Console", "update");
-            if (!Directory.Exists(stageDir)) return;
+            if (!Directory.Exists(root)) return;
 
-            foreach (var file in Directory.GetFiles(stageDir))
+            foreach (var file in Directory.GetFiles(root))
             {
                 try { File.Delete(file); } catch { /* 单个删不掉不影响其余 */ }
+            }
+
+            var stage = Path.Combine(root, "stage");
+            if (Directory.Exists(stage))
+            {
+                try { Directory.Delete(stage, true); } catch { /* 占用中留给下次 */ }
             }
         }
         catch
@@ -257,22 +267,42 @@ public static class UpdateService
     }
 
     /// <summary>
-    /// 生成自我替换脚本并启动。调用方随后应立刻退出进程；
-    /// 脚本等本进程消失后把暂存 exe 覆盖到当前位置，再带 --page settings 重新拉起。
-    /// 替换失败（文件被占用等）重试 15 秒，仍失败就放弃，旧程序保持原样。
+    /// 由 exe 路径反解安装根：便携层级为 &lt;root&gt;\bin\64bit\DellG15Console.exe，
+    /// 因此 exe 目录的上一级是 bin，再上一级就是安装根。解压整包只镜像根下的程序子目录，
+    /// 根里的说明文本 / 卸载脚本等用户文件不动。
     /// </summary>
-    public static void LaunchInstaller(string stagedPath, string manifestUrl = "")
+    public static string ResolveInstallRoot(string? exePath)
+    {
+        if (string.IsNullOrWhiteSpace(exePath))
+            throw new InvalidOperationException("拿不到当前 exe 路径，无法自我更新");
+
+        var exeDir = Path.GetDirectoryName(exePath)
+            ?? throw new InvalidOperationException("exe 路径没有目录部分");
+        var binDir = Path.GetDirectoryName(exeDir)
+            ?? throw new InvalidOperationException("便携层级异常：缺少 bin 目录");
+        return Path.GetDirectoryName(binDir)
+            ?? throw new InvalidOperationException("便携层级异常：缺少安装根目录");
+    }
+
+    /// <summary>
+    /// 生成解压覆盖脚本并启动。调用方随后应立刻退出进程；
+    /// 脚本等本进程消失后把整包 zip 解压到暂存目录，再把 bin/data/obs-plugins/tools
+    /// 镜像覆盖到安装根，最后带 --page settings 重新拉起。
+    /// 覆盖失败（文件被占用等）重试一段时间，仍失败就放弃，旧程序保持原样。
+    /// </summary>
+    public static void LaunchInstaller(string stagedZipPath, string manifestUrl = "")
     {
         var target = Environment.ProcessPath
             ?? throw new InvalidOperationException("拿不到当前 exe 路径，无法自我更新");
+        var installRoot = ResolveInstallRoot(target);
 
-        if (string.Equals(Path.GetFullPath(stagedPath), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(Path.GetFullPath(stagedZipPath), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("暂存文件和当前程序是同一个路径");
+            throw new InvalidOperationException("暂存整包和当前程序是同一个路径");
         }
 
-        var script = Path.Combine(Path.GetDirectoryName(stagedPath)!, "apply-update.cmd");
-        File.WriteAllText(script, BuildInstallerScript(stagedPath, target, Environment.ProcessId, manifestUrl), new UTF8Encoding(false));
+        var script = Path.Combine(Path.GetDirectoryName(stagedZipPath)!, "apply-update.cmd");
+        File.WriteAllText(script, BuildInstallerScript(stagedZipPath, installRoot, Environment.ProcessId, manifestUrl), new UTF8Encoding(false));
 
         Process.Start(new ProcessStartInfo
         {
@@ -284,48 +314,75 @@ public static class UpdateService
         });
     }
 
-    /// <summary>脚本单独拆出来，方便自检断言内容（等待退出、覆盖重试、重新拉起、自删）。</summary>
-    public static string BuildInstallerScript(string stagedPath, string targetPath, int pid, string manifestUrl = "")
+    /// <summary>
+    /// 脚本单独拆出来，方便自检断言内容（等待退出、解压、镜像覆盖、重新拉起、自删）。
+    /// 整包内可能包了一层顶层目录，脚本先探测 stage 下是否直接有 bin，没有就取唯一子目录作为包根。
+    /// </summary>
+    public static string BuildInstallerScript(string zipPath, string installRoot, int pid, string manifestUrl = "")
     {
+        var exePath = Path.Combine(installRoot, "bin", "64bit", "DellG15Console.exe");
         var sb = new StringBuilder();
         sb.AppendLine("@echo off");
         sb.AppendLine("chcp 65001 >nul");
-        sb.AppendLine($"set \"NEW={stagedPath}\"");
-        sb.AppendLine($"set \"TARGET={targetPath}\"");
+        sb.AppendLine($"set \"ZIP={zipPath}\"");
+        sb.AppendLine($"set \"ROOT={installRoot}\"");
+        sb.AppendLine($"set \"EXE={exePath}\"");
+        sb.AppendLine("set \"STAGE=%LOCALAPPDATA%\\DellG15Console\\update\\stage\"");
         sb.AppendLine("set \"LOG=%LOCALAPPDATA%\\DellG15Console\\update.log\"");
         if (!string.IsNullOrWhiteSpace(manifestUrl))
         {
             sb.AppendLine($"set \"MANIFEST={manifestUrl}\"");
         }
         sb.AppendLine($"echo [%date% %time%] installer start, waiting pid {pid} >> \"%LOG%\"");
+
+        // 1) 等旧进程退出（按 PID，再兜底映像名）
         sb.AppendLine("set /a tries=0");
         sb.AppendLine(":waitexit");
         sb.AppendLine($"tasklist /FI \"PID eq {pid}\" /NH 2>nul | findstr /I \"DellG15Console.exe\" >nul");
-        sb.AppendLine("if errorlevel 1 goto replace");
+        sb.AppendLine("if errorlevel 1 goto extract");
         sb.AppendLine("set /a tries+=1");
         sb.AppendLine("if %tries% GEQ 60 goto fail");
         // 用 ping 做延时：timeout 在无控制台/重定向输入时会直接报错，隐藏窗口下不可靠
         sb.AppendLine("ping -n 2 127.0.0.1 >nul");
         sb.AppendLine("goto waitexit");
-        sb.AppendLine(":replace");
-        sb.AppendLine("echo [%date% %time%] old process gone, replacing >> \"%LOG%\"");
+
+        // 2) 清掉上一轮解压暂存并重建
+        sb.AppendLine(":extract");
+        sb.AppendLine("echo [%date% %time%] old process gone, unpacking package >> \"%LOG%\"");
+        sb.AppendLine("if exist \"%STAGE%\" rmdir /s /q \"%STAGE%\"");
+        sb.AppendLine("mkdir \"%STAGE%\"");
+        // 优先 bsdtar（Win11 自带，快）；失败回退 PowerShell Expand-Archive
+        sb.AppendLine("tar -xf \"%ZIP%\" -C \"%STAGE%\"");
+        sb.AppendLine("if not errorlevel 1 goto stageroot");
+        sb.AppendLine("echo [%date% %time%] tar unpack failed, fallback Expand-Archive >> \"%LOG%\"");
+        sb.AppendLine("powershell -NoProfile -ExecutionPolicy Bypass -Command \"Expand-Archive -LiteralPath '%ZIP%' -DestinationPath '%STAGE%' -Force\"");
+        sb.AppendLine("if errorlevel 1 goto fail");
+
+        // 3) 探测包根：zip 可能平铺，也可能包了一层同名顶层目录
+        sb.AppendLine(":stageroot");
+        sb.AppendLine("set \"STAGEROOT=%STAGE%\"");
+        sb.AppendLine("if exist \"%STAGE%\\bin\" goto mirror");
+        sb.AppendLine("for /d %%D in (\"%STAGE%\\*\") do if exist \"%%D\\bin\" set \"STAGEROOT=%%D\"");
+
+        // 4) 镜像覆盖安装根下的四个程序子目录（/MIR 只作用于这些目录，根里的说明/卸载脚本保留）
+        sb.AppendLine(":mirror");
+        foreach (var dir in new[] { "bin", "data", "obs-plugins", "tools" })
+        {
+            sb.AppendLine($"robocopy \"%STAGEROOT%\\{dir}\" \"%ROOT%\\{dir}\" /MIR /NFL /NDL /NJH /NJS /R:2 /W:1 >> \"%LOG%\" 2>>&1");
+            // robocopy 退出码 0-7 都算成功；>=8 才是真失败。每条后立即判断，避免被下一条覆盖
+            sb.AppendLine("if %ERRORLEVEL% GEQ 8 goto fail");
+        }
+
+        // 5) 关键 exe 必须落位，否则不拉起
+        sb.AppendLine("if not exist \"%EXE%\" goto fail");
+
+        // 6) 重新拉起；刚覆盖完可能被杀毒短暂占用，拉起后校验进程真的出现，否则重试
         sb.AppendLine("set /a tries=0");
-        sb.AppendLine(":copytry");
-        sb.AppendLine("copy /y \"%NEW%\" \"%TARGET%\" >nul 2>>\"%LOG%\"");
-        sb.AppendLine("if not errorlevel 1 goto relaunch");
-        sb.AppendLine("set /a tries+=1");
-        sb.AppendLine("if %tries% GEQ 15 goto fail");
-        sb.AppendLine("ping -n 2 127.0.0.1 >nul");
-        sb.AppendLine("goto copytry");
         sb.AppendLine(":relaunch");
-        sb.AppendLine("del \"%NEW%\" >nul 2>&1");
-        sb.AppendLine("set /a tries=0");
-        sb.AppendLine(":launchtry");
-        // 刚覆盖完的大 exe 可能还被杀毒/文件系统短暂占用，start 会失败；拉起后校验进程真的出现，否则重试
         sb.AppendLine("if \"%MANIFEST%\"==\"\" (");
-        sb.AppendLine("  start \"\" \"%TARGET%\" --page settings");
+        sb.AppendLine("  start \"\" \"%EXE%\" --page settings");
         sb.AppendLine(") else (");
-        sb.AppendLine("  start \"\" \"%TARGET%\" --page settings --manifest \"%MANIFEST%\"");
+        sb.AppendLine("  start \"\" \"%EXE%\" --page settings --manifest \"%MANIFEST%\"");
         sb.AppendLine(")");
         sb.AppendLine("ping -n 3 127.0.0.1 >nul");
         sb.AppendLine("tasklist /FI \"IMAGENAME eq DellG15Console.exe\" /NH 2>nul | findstr /I \"DellG15Console.exe\" >nul");
@@ -333,13 +390,16 @@ public static class UpdateService
         sb.AppendLine("set /a tries+=1");
         sb.AppendLine("echo [%date% %time%] launch attempt %tries% not running yet >> \"%LOG%\"");
         sb.AppendLine("if %tries% GEQ 8 goto fail");
-        sb.AppendLine("goto launchtry");
+        sb.AppendLine("goto relaunch");
+
         sb.AppendLine(":ok");
         sb.AppendLine("echo [%date% %time%] relaunched ok >> \"%LOG%\"");
         sb.AppendLine("goto cleanup");
         sb.AppendLine(":fail");
-        sb.AppendLine("echo [%date% %time%] FAILED, keeping current exe >> \"%LOG%\"");
+        sb.AppendLine("echo [%date% %time%] FAILED, keeping current install >> \"%LOG%\"");
         sb.AppendLine(":cleanup");
+        sb.AppendLine("del \"%ZIP%\" >nul 2>&1");
+        sb.AppendLine("if exist \"%STAGE%\" rmdir /s /q \"%STAGE%\"");
         sb.AppendLine("del \"%~f0\"");
         return sb.ToString();
     }
