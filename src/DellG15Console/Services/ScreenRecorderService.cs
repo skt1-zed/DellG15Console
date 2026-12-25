@@ -218,6 +218,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         StopCommand = new AsyncRelayCommand(_ => StopAsync(), _ => IsRecording && !_stopping);
         PickRegionCommand = new RelayCommand(_ => PickRegion(), _ => !IsRecording);
         BrowseDirCommand = new RelayCommand(_ => BrowseDir(), _ => !IsRecording);
+        OpenFolderCommand = new RelayCommand(_ => OpenOutputFolder(), _ => !IsRecording);
         ToggleSystemMuteCommand = new RelayCommand(_ => IsSystemMuted = !IsSystemMuted, _ => !IsRecording && IsSystemIncluded);
         ToggleMicMuteCommand = new RelayCommand(_ => IsMicMuted = !IsMicMuted, _ => !IsRecording && IsMicIncluded);
         RemoveMicCommand = new RelayCommand(_ => RemoveMic(), _ => !IsRecording && IsMicIncluded);
@@ -377,6 +378,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     public ICommand StopCommand { get; }
     public ICommand PickRegionCommand { get; }
     public ICommand BrowseDirCommand { get; }
+    public ICommand OpenFolderCommand { get; }
     public ICommand ToggleSystemMuteCommand { get; }
     public ICommand ToggleMicMuteCommand { get; }
     public ICommand RemoveMicCommand { get; }
@@ -881,6 +883,8 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     {
         if (IsRecording) return;
 
+        PruneLegacyTempDirs();
+
         var ffmpeg = ResolveFfmpeg();
         if (!File.Exists(ffmpeg))
         {
@@ -897,8 +901,21 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         }
 
         var outputDir = ResolveOutputDir();
+        if (!TryProbeWritable(outputDir, out var freeBytes))
+        {
+            StatusText = "保存目录不可写，请更换目录或检查磁盘权限。";
+            StatusKind = "error";
+            return;
+        }
+        if (freeBytes < MinFreeBytes)
+        {
+            StatusText = $"磁盘空间不足（剩余 {freeBytes / 1048576} MB），请更换目录或清理磁盘。";
+            StatusKind = "error";
+            return;
+        }
+
         var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff");
-        _outputPath = Path.Combine(outputDir, $"GConsole_{stamp}.mp4");
+        _outputPath = UniqueOutputPath(outputDir, stamp);
 
         // 录制期音频单独采集成 WAV；DXGI 管线在同一 ffmpeg 进程内封装，旧管线落到临时视频再合并。
         _tempDir = Path.Combine(Path.GetTempPath(), "GConsole_rec_" + stamp);
@@ -1127,7 +1144,10 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         {
             _capture = capture;
             _useDxgi = true;
-            _activeEncoder = EncoderDisplayName(ResolveObsVideoEncoder().Split(',')[0]);
+            var activeId = !string.IsNullOrEmpty(_obs?.VideoEncoderId)
+                ? _obs.VideoEncoderId
+                : ResolveObsVideoEncoder().Split(',')[0];
+            _activeEncoder = EncoderDisplayName(activeId);
             System.Threading.Interlocked.Exchange(ref _framesWritten, 0);
             System.Threading.Interlocked.Exchange(ref _bytesWritten, 0);
             _encoding = true;
@@ -1339,7 +1359,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     {
         "h264" => "ffmpeg_nvenc,obs_x264",
         "hevc" => "ffmpeg_hevc_nvenc,obs_x264",
-        "av1" => "ffmpeg_svt_av1",
+        "av1" => "ffmpeg_svt_av1,ffmpeg_aom_av1,obs_x264",
         _ => "obs_x264",
     };
 
@@ -1687,6 +1707,90 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             try { Directory.CreateDirectory(def); } catch { }
             return def;
         }
+    }
+
+    /// <summary>输出目录预检：剩余可用空间低于该值（150 MB）视为不足。</summary>
+    private const long MinFreeBytes = 150L * 1024 * 1024;
+
+    /// <summary>探测目录可写（落一个探针文件再删），并读出所在盘剩余空间。</summary>
+    private bool TryProbeWritable(string dir, out long freeBytes)
+    {
+        freeBytes = long.MaxValue;
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var probe = Path.Combine(dir, $".__gconsole_write_{Guid.NewGuid():N}.tmp");
+            File.WriteAllText(probe, "ok");
+            File.Delete(probe);
+            try
+            {
+                var root = Path.GetPathRoot(Path.GetFullPath(dir));
+                if (!string.IsNullOrEmpty(root))
+                    freeBytes = new DriveInfo(root).AvailableFreeSpace;
+            }
+            catch { freeBytes = long.MaxValue; }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>生成不与现有成片重名的输出路径（毫秒时间戳基础上追加序号）。</summary>
+    private static string UniqueOutputPath(string dir, string stamp)
+    {
+        var basePath = Path.Combine(dir, $"GConsole_{stamp}.mp4");
+        if (!File.Exists(basePath)) return basePath;
+        for (int i = 1; i < 100; i++)
+        {
+            var candidate = Path.Combine(dir, $"GConsole_{stamp}_{i}.mp4");
+            if (!File.Exists(candidate)) return candidate;
+        }
+        return basePath;
+    }
+
+    /// <summary>清理上次崩溃遗留、超过 24 小时的录屏临时目录，避免在临时目录堆积。</summary>
+    private void PruneLegacyTempDirs()
+    {
+        try
+        {
+            var temp = Path.GetTempPath();
+            foreach (var d in Directory.GetDirectories(temp, "GConsole_rec_*"))
+            {
+                try
+                {
+                    var age = DateTime.Now - Directory.GetCreationTime(d);
+                    if (age.TotalHours > 24) Directory.Delete(d, recursive: true);
+                }
+                catch { /* 残留留待系统清理 */ }
+            }
+        }
+        catch { }
+    }
+
+    /// <summary>在资源管理器中打开成片所在目录并选中文件；尚无成片则打开保存目录。</summary>
+    private void OpenOutputFolder()
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(_outputPath) && File.Exists(_outputPath))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{_outputPath}\"")
+                {
+                    UseShellExecute = true
+                });
+            }
+            else
+            {
+                var dir = Directory.Exists(_outputDir) ? _outputDir : DefaultVideoDir();
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"")
+                {
+                    UseShellExecute = true
+                });
+            }
+        }
+        catch { }
     }
 
     private Process? TryStart(
@@ -2245,7 +2349,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     {
         "h264_nvenc" or "h264_amf" or "h264_mf" or "obs_x264" or "ffmpeg_nvenc" => "H.264",
         "hevc_nvenc" or "hevc_amf" or "hevc_mf" or "ffmpeg_hevc_nvenc" => "H.265",
-        "av1_nvenc" or "av1_amf" or "ffmpeg_svt_av1" => "AV1",
+        "av1_nvenc" or "av1_amf" or "ffmpeg_svt_av1" or "ffmpeg_aom_av1" => "AV1",
         _ => encoder
     };
 
