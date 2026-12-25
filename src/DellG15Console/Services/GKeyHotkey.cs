@@ -203,16 +203,21 @@ internal sealed class GKeyHotkey : IDisposable
                 return;
             }
 
-            File.WriteAllText(ConfigPath, JsonSerializer.Serialize(new Config
+            var json = JsonSerializer.Serialize(new Config
             {
                 Vk = sig.Vk,
                 Scan = sig.Scan,
                 Extended = sig.Extended
-            }));
+            });
+            // 先写同目录临时文件再原子替换，避免半截 JSON
+            var tmp = ConfigPath + ".tmp";
+            File.WriteAllText(tmp, json);
+            File.Move(tmp, ConfigPath, overwrite: true);
         }
         catch
         {
             // 存不下来只影响下次启动，不影响本次使用
+            try { if (File.Exists(ConfigPath + ".tmp")) File.Delete(ConfigPath + ".tmp"); } catch { }
         }
     }
 
