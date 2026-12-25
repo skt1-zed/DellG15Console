@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
@@ -14,10 +14,12 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>3.6.39</Version>
-    <FileVersion>3.6.39.0</FileVersion>
-    <AssemblyVersion>3.6.39.0</AssemblyVersion>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <Version>3.7.1</Version>
+    <FileVersion>3.7.1.0</FileVersion>
+    <AssemblyVersion>3.7.1.0</AssemblyVersion>
+    <!-- 散文件自包含（非单文件）：libobs 核心 effect 按 exe 两级相对路径解析，便携层级需要独立 exe/运行库目录 -->
+    <PublishSingleFile>false</PublishSingleFile>
+    <SelfContained>true</SelfContained>
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <Product>GConsole</Product>
     <Company>Local</Company>
@@ -30,12 +32,19 @@
   <ItemGroup>
     <!-- 便携编码器整套依赖（ffmpeg.exe + 运行 DLL）：随输出目录拷贝；单文件发布时解压到运行目录 -->
     <Content Include="tools\ffmpeg\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- libobs 官方 bundle 子集（内核 + 运行库 + 录制插件 + data/effect）：随输出目录拷贝 -->
+    <Content Include="tools\obs\**\*.*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.4" />
     <PackageReference Include="System.Management" Version="9.0.0" />
     <PackageReference Include="NAudio" Version="2.4.0" />
+    <PackageReference Include="Vortice.DXGI" Version="3.9.0" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="ScreenCapture.NET" Version="4.0.0" />
+    <PackageReference Include="ScreenCapture.NET.WGC" Version="4.0.0" />
+    <PackageReference Include="ScreenCapture.NET.DX11" Version="4.0.0" />
   </ItemGroup>
 
 </Project>
