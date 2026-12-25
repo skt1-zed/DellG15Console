@@ -10,12 +10,12 @@ public sealed class BiosOption : ObservableObject
 {
     private bool _isSelected;
 
-    public BiosOption(string value, string label, string description, Func<BiosOption, Task> select)
+    public BiosOption(string value, string label, string description, Func<BiosOption, Task> select, Func<bool>? canExecute = null)
     {
         Value = value;
         Label = label;
         Description = description;
-        SelectCommand = new AsyncRelayCommand(_ => select(this));
+        SelectCommand = new AsyncRelayCommand(_ => select(this), _ => canExecute?.Invoke() ?? true);
     }
 
     public string Value { get; }
@@ -66,7 +66,8 @@ public sealed class BiosControlViewModel : ObservableObject
 
         foreach (var option in options)
         {
-            Options.Add(new BiosOption(option.Value, option.Label, option.Description, SelectAsync));
+            Options.Add(new BiosOption(option.Value, option.Label, option.Description, SelectAsync,
+                () => IsAvailable && !IsBusy));
         }
 
         Reload();
@@ -105,7 +106,11 @@ public sealed class BiosControlViewModel : ObservableObject
     public bool IsBusy
     {
         get => _isBusy;
-        private set => Set(ref _isBusy, value);
+        private set
+        {
+            if (Set(ref _isBusy, value))
+                CommandManager.InvalidateRequerySuggested();
+        }
     }
 
     public bool RequiresReboot => _requiresRebootByDesign;
@@ -127,6 +132,7 @@ public sealed class BiosControlViewModel : ObservableObject
             StatusText = UnavailableReason;
             StatusKind = "muted";
             OnPropertyChanged(nameof(IsAvailable));
+            CommandManager.InvalidateRequerySuggested();
             return;
         }
 
@@ -158,6 +164,7 @@ public sealed class BiosControlViewModel : ObservableObject
 
         OnPropertyChanged(nameof(IsAvailable));
         OnPropertyChanged(nameof(CurrentLabel));
+        CommandManager.InvalidateRequerySuggested();
     }
 
     /// <summary>
@@ -307,7 +314,7 @@ public sealed class BiosRangeViewModel : ObservableObject
         _stopAliases = stopAliases;
         Title = title;
         Subtitle = subtitle;
-        ApplyCommand = new AsyncRelayCommand(_ => ApplyAsync());
+        ApplyCommand = new AsyncRelayCommand(_ => ApplyAsync(), _ => IsAvailable && !IsBusy);
         Reload();
     }
 
@@ -349,13 +356,21 @@ public sealed class BiosRangeViewModel : ObservableObject
     public bool IsAvailable
     {
         get => _isAvailable;
-        private set => Set(ref _isAvailable, value);
+        private set
+        {
+            if (Set(ref _isAvailable, value))
+                CommandManager.InvalidateRequerySuggested();
+        }
     }
 
     public bool IsBusy
     {
         get => _isBusy;
-        private set => Set(ref _isBusy, value);
+        private set
+        {
+            if (Set(ref _isBusy, value))
+                CommandManager.InvalidateRequerySuggested();
+        }
     }
 
     public string StatusText
