@@ -267,7 +267,7 @@
       <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">成套官方套件</span><p>需完整安装并注册多个后台组件与配套服务。</p></div></div></div>
 
       <div class="cmp-cell cmp-dim">资源占用</div>
-      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">单进程轻量常驻</span><p>按需读取硬件状态，空载约 1% CPU、内存约 260 MB，不挂多个常驻子代理轮询。</p></div></div></div>
+      <div class="cmp-cell cmp-us"><div class="cmp-line"><span class="mk ok">✓</span><div class="cmp-body"><span class="tag">单进程轻量常驻</span><p>按需读取硬件状态，空载约 0.2% CPU、内存约 185 MB；后台自动降频，录屏预览与音频回路按需启停，不挂多个常驻子代理轮询。</p></div></div></div>
       <div class="cmp-cell cmp-awcc"><div class="cmp-line"><span class="mk na">—</span><div class="cmp-body"><span class="tag">后台组件常驻</span><p>服务与子代理常驻并轮询硬件状态，部分版本空载占用相对更高。</p></div></div></div>
 
       <div class="cmp-cell cmp-dim">启动速度</div>
@@ -343,21 +343,21 @@
 /* ===== 仓库配置：把下面两项改成你的 GitHub 用户名与仓库名 ===== */
 const REPO = { owner: "skt1-zed", repo: "DellG15Console" };
 
-/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.7.0 一致 ===== */
+/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.7.1 一致 ===== */
 const FALLBACK = {
   current: {
-    version: "3.7.0",
+    version: "3.7.1",
     date: "2026-12-25",
-    title: "稳定性加固与录屏自适应",
+    title: "后台占用优化与按需启停",
     machine: "Dell G 系列",
     stack: "WPF · .NET 10 · 便携整包 · Windows x64",
     notes: [
-      "日志并发写入加锁兜底，后台线程未观察异常统一捕获记录，配置与快捷键改为原子写入，避免断电损坏。",
-      "保留录屏系统声 / 麦克风设备选择、编码 / 分辨率 / 比例 / 帧率自适应，以及录屏界面与悬浮停止窗优化。"
+      "录屏预览抓屏与音频电平监听改为按需启停：仅停留在录屏页时占用，离开页面或最小化 / 收托盘即回收抓屏线程与音频回路。",
+      "窗口后台时自动拉长传感器采样与固件档位轮询间隔，回前台恢复；预览刷新降帧，空载 CPU 与内存占用进一步下降。"
     ],
     exe:    { name: "", url: "", size: 0, sha256: "" },
-    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.0/DellG15Console-win-x64.zip", size: 150604149, sha256: "d8e0b48fc83cf7c462a5cdaa492a2c637047e3678338b5e5eba51dbcdcdf4e4b" },
-    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.0/update-manifest.json" }
+    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.1/DellG15Console-win-x64.zip", size: 150489162, sha256: "b79ca68d5e389f983c2f9367e34258040b48bef90b372f10068a4daf24f104e0" },
+    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.1/update-manifest.json" }
   }
 };
 
