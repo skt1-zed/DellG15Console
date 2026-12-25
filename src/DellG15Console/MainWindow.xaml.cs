@@ -78,6 +78,7 @@ public partial class MainWindow : Window
         Loaded += (_, _) =>
         {
             if (_silentStart && _viewModel.Settings.MinimizeOnClose) HideToTray(false);
+            UpdateBackgroundState();
         };
 
         Closing += OnClosing;
@@ -85,6 +86,7 @@ public partial class MainWindow : Window
         LocationChanged += (_, _) => ScheduleGeometrySave();
         SizeChanged += (_, _) => ScheduleGeometrySave();
         StateChanged += OnWindowStateChanged;
+        IsVisibleChanged += OnIsVisibleChanged;
 
         Closed += (_, _) =>
         {
@@ -186,8 +188,17 @@ public partial class MainWindow : Window
 
     private void OnWindowStateChanged(object? sender, EventArgs e)
     {
+        UpdateBackgroundState();
         if (WindowState == WindowState.Minimized) return;
         ScheduleGeometrySave();
+    }
+
+    private void OnIsVisibleChanged(object? sender, DependencyPropertyChangedEventArgs e) => UpdateBackgroundState();
+
+    /// <summary>窗口最小化 / 收托盘 / 隐藏视为后台，回前台恢复；联动 ViewModel 降频与录屏资源回收。</summary>
+    private void UpdateBackgroundState()
+    {
+        _viewModel.SetBackground(WindowState == WindowState.Minimized || !IsVisible);
     }
 
     // ---------------- 关闭 / 托盘 ----------------
