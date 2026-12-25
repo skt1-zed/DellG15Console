@@ -10,11 +10,15 @@ public static class MemoryInfoProvider
     {
         20 => "DDR",
         21 => "DDR2",
+        22 => "DDR2 FB-DIMM",
         24 => "DDR3",
+        25 => "DDR3L",
         26 => "DDR4",
+        27 => "LPDDR4",
+        28 => "LPDDR4X",
         34 => "DDR5",
-        35 => "LPDDR4",
-        36 => "LPDDR5",
+        35 => "LPDDR5",
+        36 => "LPDDR5X",
         _ => ""
     };
 
