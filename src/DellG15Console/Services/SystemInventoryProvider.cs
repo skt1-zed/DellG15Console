@@ -63,10 +63,7 @@ public static class SystemInventoryProvider
                 : $" · {ramBytes / 1024d / 1024d / 1024d:0.#} GB";
 
             // 核显 / 独显 用中文短标签，显卡全名放右边，避免标签列被长名字撑成三行
-            var role = name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ||
-                       name.Contains("Radeon RX", StringComparison.OrdinalIgnoreCase)
-                ? "独显"
-                : "核显";
+            var role = IsDiscreteGpu(name) ? "独显" : "核显";
 
             var driver = row.GetString("DriverVersion");
             items.Add(new InventoryItem
@@ -336,6 +333,16 @@ public static class SystemInventoryProvider
         }
 
         return items;
+    }
+
+    /// <summary>判断是否独显：NVIDIA / Intel Arc / 不带 "Graphics" 的 AMD Radeon；带 Graphics 的 Radeon 与 Intel 集成显卡归核显。</summary>
+    private static bool IsDiscreteGpu(string name)
+    {
+        if (name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase)) return true;
+        if (name.Contains("Arc", StringComparison.OrdinalIgnoreCase)) return true;
+        if (name.Contains("Radeon", StringComparison.OrdinalIgnoreCase))
+            return !name.Contains("Graphics", StringComparison.OrdinalIgnoreCase);
+        return false;
     }
 
     /// <summary>从注册表读处理器名称（去掉尾部 @GHz）；读不到返回空串。</summary>
