@@ -11,6 +11,7 @@
             </ResourceDictionary.MergedDictionaries>
 
             <BooleanToVisibilityConverter x:Key="BoolToVis" />
+            <views:OppositeBoolToVisibilityConverter x:Key="OppositeBoolToVis" />
 
             <!-- 页面视图映射：ContentControl 按 CurrentPage 的类型自动挑视图 -->
             <DataTemplate DataType="{x:Type vm:OverviewViewModel}">
