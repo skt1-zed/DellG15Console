@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
@@ -14,6 +15,8 @@ public sealed class AudioCaptureService : IDisposable
     private WaveFileWriter? _writer;
     private readonly string _wavPath;
     private long _bytesRecorded;
+    private long _firstSampleTicks;
+    private long _startTicks;
 
     public AudioCaptureService(string wavPath)
     {
@@ -32,22 +35,39 @@ public sealed class AudioCaptureService : IDisposable
     /// <summary>累计写入波形字节数（不含 WAV 头）。</summary>
     public long BytesRecorded => _bytesRecorded;
 
+    /// <summary>采集启动调用时刻（<see cref="Stopwatch.GetTimestamp"/>），对齐基准用；未启动为 0。</summary>
+    public long StartTicks => _startTicks;
+
+    /// <summary>第一份样本到达时的墙钟刻，仅作诊断；loopback 静音段可能不回调，不可作对齐基准。</summary>
+    public long FirstSampleTicks => _firstSampleTicks;
+
     /// <summary>
     /// 启动采集。
     /// </summary>
     /// <param name="kind"><c>loopback</c> 系统声音；<c>mic</c> 麦克风。</param>
-    public bool Start(string kind)
+    /// <param name="deviceId">采集设备 ID；空=系统默认端点。</param>
+    public bool Start(string kind, string deviceId = "")
     {
         try
         {
+            var dataFlow = kind == "loopback" ? DataFlow.Render : DataFlow.Capture;
+            using var enumerator = new MMDeviceEnumerator();
+            MMDevice? device = null;
+            if (!string.IsNullOrWhiteSpace(deviceId))
+            {
+                try { device = enumerator.GetDevice(deviceId); } catch { device = null; }
+            }
+            device ??= enumerator.GetDefaultAudioEndpoint(dataFlow, Role.Multimedia);
+
             _capture = kind == "loopback"
-                ? new WasapiLoopbackCapture()
-                : new WasapiCapture();
+                ? new WasapiLoopbackCapture(device)
+                : new WasapiCapture(device);
 
             Format = _capture.WaveFormat;
             _writer = new WaveFileWriter(_wavPath, _capture.WaveFormat);
             _capture.DataAvailable += OnDataAvailable;
             _capture.StartRecording();
+            _startTicks = Stopwatch.GetTimestamp();
             Started = true;
             return true;
         }
@@ -65,6 +85,8 @@ public sealed class AudioCaptureService : IDisposable
         {
             if (_writer is not null && e.BytesRecorded > 0)
             {
+                if (_firstSampleTicks == 0)
+                    _firstSampleTicks = Stopwatch.GetTimestamp();
                 _writer.Write(e.Buffer, 0, e.BytesRecorded);
                 _bytesRecorded += e.BytesRecorded;
             }
