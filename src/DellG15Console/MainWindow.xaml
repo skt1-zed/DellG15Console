@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="G 控制台"
         Icon="Assets/app.ico"
-        Width="1230" Height="840" MinWidth="1060" MinHeight="720"
+        Width="1230" Height="840" MinWidth="1000" MinHeight="720"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgBrush}"
         TextOptions.TextFormattingMode="Ideal"
