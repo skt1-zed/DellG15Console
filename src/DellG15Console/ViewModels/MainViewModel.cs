@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -9,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using DellG15Console.Models;
 using DellG15Console.Services;
+using DellG15Console.Views;
 
 namespace DellG15Console.ViewModels;
 
@@ -37,6 +39,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly DellThermalControl _thermal = new();
     private readonly GKeyHotkey _hotkey = new();
     private readonly ScreenRecorderService _recorder = new();
+    private RecorderViewModel? _recorderVm;
+    private FloatingRecorderWindow? _floatWindow;
     private Action? _hotkeyStatusChanged;
     private readonly Dictionary<string, object> _pages = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _timer;
@@ -57,6 +61,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string? _thermalCandidate;
     private int _thermalCandidateTicks;
     private bool _thermalWatchBusy;
+    private bool _isBackground;
     private string _gKeyFollowText = "待启用";
     private bool _gKeyBusy;
     private double _lastSampleMs;
@@ -280,7 +285,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         _pages["overview"] = new OverviewViewModel(Sensors, Device, _memory, Thermal);
         _pages["performance"] = performance;
-        _pages["recorder"] = new RecorderViewModel(_recorder);
+        _recorderVm = new RecorderViewModel(_recorder, Sensors);
+        _pages["recorder"] = _recorderVm;
         _pages["battery"] = new BatteryViewModel(BatterySet, Sensors);
         _pages["devices"] = devices;
         _pages["system"] = new SystemViewModel(Inventory, Machine);
@@ -310,9 +316,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RefreshCommand = new RelayCommand(_ => Reload());
         CopyDiagnosticsCommand = new RelayCommand(_ => CopyDiagnostics());
         ExportDiagnosticsCommand = new RelayCommand(_ => ExportDiagnostics());
+        RunHealthCheckCommand = new RelayCommand(_ => RunHealthCheck());
         Settings.CopyCommand = CopyDiagnosticsCommand;
         Settings.RefreshCommand = RefreshCommand;
         Settings.ExportCommand = ExportDiagnosticsCommand;
+        Settings.RunHealthCheckCommand = RunHealthCheckCommand;
 
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(Settings.IntervalMs) };
         _timer.Tick += OnTick;
@@ -341,9 +349,38 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RefreshTraySummary();
 
         BuildDiagnostics();
-        // 硬件层提前在后台建树，首拍采样少等一次冷启动
         _monitor.WarmUp();
         StartSampling();
+
+        // 录制开始弹出悬浮小窗，结束后自动关闭；主窗口收进托盘后悬浮窗仍置顶可见。
+        _recorder.PropertyChanged += OnRecorderPropertyChanged;
+    }
+
+    private void OnRecorderPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(ScreenRecorderService.IsRecording)) return;
+
+        if (_recorder.IsRecording) ShowFloatingWindow();
+        else CloseFloatingWindow();
+    }
+
+    private void ShowFloatingWindow()
+    {
+        if (_floatWindow is { IsLoaded: true })
+        {
+            if (!_floatWindow.IsVisible) _floatWindow.Show();
+            return;
+        }
+
+        _floatWindow = new FloatingRecorderWindow { DataContext = _recorder };
+        _floatWindow.Closed += (_, _) => _floatWindow = null;
+        _floatWindow.Show();
+    }
+
+    private void CloseFloatingWindow()
+    {
+        _floatWindow?.CloseFloating();
+        _floatWindow = null;
     }
 
     // ---------------- 对外属性 ----------------
@@ -400,6 +437,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ICommand RefreshCommand { get; }
     public ICommand CopyDiagnosticsCommand { get; }
     public ICommand ExportDiagnosticsCommand { get; }
+    public ICommand RunHealthCheckCommand { get; }
 
     public bool IsAdministrator { get; }
 
@@ -480,6 +518,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(CurrentNavTitle));
             OnPropertyChanged(nameof(CurrentNavCaption));
 
+            // 录屏页预览/电平仅在页面可见且窗口前台时激活；后台状态下不拉起抓屏与音频回路
+            if (value.Key == "recorder") ActivateRecorder();
+            else DeactivateRecorder();
+
             // 记住上次停留的页面，下次启动直接回到这里
             AppSettings.Current.LastNavKey = value.Key;
             AppSettings.Current.Save();
@@ -516,9 +558,50 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _thermalWatch.Start();
     }
 
+    // 窗口藏到托盘 / 最小化时拉长轮询间隔，降低后台 CPU 占用；回前台恢复用户设定值。
+    private static readonly TimeSpan BackgroundSampleInterval = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan BackgroundThermalInterval = TimeSpan.FromSeconds(10);
+
+    /// <summary>激活录屏页预览与电平监听（仅前台时）。</summary>
+    private void ActivateRecorder()
+    {
+        if (_isBackground) return;
+        _recorder.Activate();
+        _recorderVm?.Activate();
+    }
+
+    /// <summary>停用录屏页预览与电平监听，回收抓屏线程与 WASAPI 回路。</summary>
+    private void DeactivateRecorder()
+    {
+        _recorder.Deactivate();
+        _recorderVm?.Deactivate();
+    }
+
+    /// <summary>窗口进入后台（最小化 / 收托盘 / 隐藏）或回到前台时切换采样节奏与录屏资源。</summary>
+    public void SetBackground(bool background)
+    {
+        if (_disposed) return;
+        _isBackground = background;
+
+        if (background)
+        {
+            DeactivateRecorder();
+            _timer.Interval = BackgroundSampleInterval;
+            _thermalWatch.Interval = BackgroundThermalInterval;
+        }
+        else
+        {
+            if (CurrentNav?.Key == "recorder") ActivateRecorder();
+            _timer.Interval = TimeSpan.FromMilliseconds(Settings.IntervalMs);
+            _thermalWatch.Interval = TimeSpan.FromSeconds(3);
+        }
+    }
+
     private void RestartTimer()
     {
-        _timer.Interval = TimeSpan.FromMilliseconds(Settings.IntervalMs);
+        _timer.Interval = _isBackground
+            ? BackgroundSampleInterval
+            : TimeSpan.FromMilliseconds(Settings.IntervalMs);
     }
 
     private void RefreshTraySummary()
@@ -864,6 +947,43 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     // ---------------- 诊断 ----------------
 
+    /// <summary>把当前只读状态打包成自检快照；自检与诊断包导出共用。</summary>
+    private HealthSnapshot BuildHealthSnapshot() => new()
+    {
+        IsAdministrator = IsAdministrator,
+        CpuTempC = Sensors.CpuTempValue,
+        CpuLost = Sensors.CpuTempLost,
+        GpuTempC = Sensors.GpuTempValue,
+        GpuLost = Sensors.GpuTempLost,
+        FanSource = Sensors.FanSource,
+        BiosAttributeCount = _bios.AttributeCount,
+        IsDellGSeries = Device.IsDellGSeries,
+        IsTargetMachine = Machine.IsTargetMachine,
+        Badge = Machine.Badge,
+        HasBattery = Battery.HasBattery,
+        BatteryHealthPercent = Battery.HealthPercent,
+        MemoryModuleCount = _memory.Count,
+        DisplayCount = _recorder.DisplayOptions.Count,
+        SystemDeviceCount = _recorder.SystemDevices.Count,
+        MicDeviceCount = _recorder.MicDevices.Count,
+        CodecCount = _recorder.Codecs.Count,
+        EventCount = Sensors.Events.Count,
+        OutputDir = _recorder.OutputDirText
+    };
+
+    private void RunHealthCheck()
+    {
+        try
+        {
+            Settings.HealthReport = HealthCheckService.Evaluate(BuildHealthSnapshot());
+            Toast = "自检完成：" + Settings.HealthReport.SummaryText;
+        }
+        catch (Exception ex)
+        {
+            Toast = "自检失败：" + ex.Message;
+        }
+    }
+
     private void CopyDiagnostics()
     {
         try
@@ -886,6 +1006,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             BuildDiagnostics();
 
+            // 导出前补跑一次自检：诊断包里始终带一份最新结论，即使用户没点过「运行自检」。
+            Settings.HealthReport ??= HealthCheckService.Evaluate(BuildHealthSnapshot());
+
             var dataDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DellG15Console");
             var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
@@ -898,7 +1021,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             var textEntry = zip.CreateEntry("诊断信息.txt");
             using (var writer = new StreamWriter(textEntry.Open())) writer.Write(Settings.Diagnostics);
 
-            foreach (var log in new[] { "startup.log", "update.log", "error.log", "cleanup.log", "settings.json" })
+            var healthEntry = zip.CreateEntry("自检结论.txt");
+            using (var writer = new StreamWriter(healthEntry.Open())) writer.Write(Settings.HealthReport!.BuildText());
+
+            foreach (var log in new[]
+            {
+                "startup.log", "update.log", "error.log", "cleanup.log",
+                "audio-debug.log", "level-debug.log", "settings.json", "gkey.json"
+            })
             {
                 var logPath = Path.Combine(dataDir, log);
                 if (File.Exists(logPath)) zip.CreateEntryFromFile(logPath, log);
@@ -1078,9 +1208,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _toastTimer.Stop();
         _hotkey.Pressed -= OnGKeyPressed;
         if (_hotkeyStatusChanged is not null) _hotkey.StatusChanged -= _hotkeyStatusChanged;
+        _recorder.PropertyChanged -= OnRecorderPropertyChanged;
+        CloseFloatingWindow();
         _hotkey.Dispose();
         _monitor.Dispose();
         _thermal.Dispose();
         _recorder.Dispose();
+        _recorderVm?.Dispose();
     }
 }
