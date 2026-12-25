@@ -178,23 +178,24 @@ public static class MachineProfileService
         return "";
     }
 
-    /// <summary>"11th Gen Intel Core i5-11260H" → "i5-11260H"；认不出就原样返回。</summary>
+    /// <summary>"11th Gen Intel Core i5-11260H" → "i5-11260H"；"Core Ultra 7 155H" → "Ultra 7 155H"；"Ryzen 7 7840HS" → "Ryzen 7 7840HS"。认不出就原样返回。</summary>
     private static string ShortCpu(string full)
     {
         if (string.IsNullOrWhiteSpace(full)) return "";
 
-        var match = Regex.Match(full, @"(i[3579]-[0-9]{4,5}[A-Z]{0,3}|Ryzen\s+[3579]\s+[0-9]{4}[A-Z]{0,3})",
+        var match = Regex.Match(full,
+            @"(i[3579]-[0-9]{4,5}[A-Z]{0,3}|Ultra\s+[3579]\s?[0-9]{3,5}[A-Z]{0,3}|Ryzen\s+[3579]\s+[0-9]{4,5}[A-Z]{0,3})",
             RegexOptions.IgnoreCase);
 
         return match.Success ? match.Value.Replace("  ", " ").Trim() : full;
     }
 
-    /// <summary>"NVIDIA GeForce RTX 3050 Laptop GPU" → "RTX 3050"。</summary>
+    /// <summary>"NVIDIA GeForce RTX 3050 Laptop GPU" → "RTX 3050"；"Intel Arc A730M" → "Arc 730M"。</summary>
     private static string ShortGpu(string full)
     {
         if (string.IsNullOrWhiteSpace(full)) return "";
 
-        var match = Regex.Match(full, @"(RTX|GTX|RX)\s?([0-9]{3,4})(\s?Ti)?", RegexOptions.IgnoreCase);
+        var match = Regex.Match(full, @"(RTX|GTX|MX|RX|Arc)\s?A?[0-9]{3,4}[A-Z]{0,2}(\s?Ti)?", RegexOptions.IgnoreCase);
         if (match.Success)
         {
             return Regex.Replace(match.Value, @"\s+", " ").ToUpperInvariant().Replace("TI", " Ti");
