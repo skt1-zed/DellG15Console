@@ -207,10 +207,29 @@ public sealed class BatteryInfo
     public bool IsCharging { get; init; }
     public bool HasBattery { get; init; }
 
-    public double HealthPercent =>
-        DesignCapacityMwh > 0 && FullChargeCapacityMwh > 0
-            ? Math.Round(FullChargeCapacityMwh * 100d / DesignCapacityMwh, 1)
-            : double.NaN;
+    /// <summary>满充容量相对设计容量的正常容差（新电池可略超设计，留 5% 余量）。</summary>
+    private const double HealthUpperTolerance = 105;
+
+    /// <summary>设计容量与满充容量都有有效读数，才具备计算健康度的前提。</summary>
+    public bool HasValidCapacity => DesignCapacityMwh > 0 && FullChargeCapacityMwh > 0;
+
+    /// <summary>
+    /// 健康度 = 满充容量 / 设计容量 × 100。
+    /// 容量为 0 或负值（未上报）时不给假值；比值钳到 [0, 105]，避免瞬时波动画出 >100% 或负健康度。
+    /// </summary>
+    public double HealthPercent
+    {
+        get
+        {
+            if (!HasValidCapacity) return double.NaN;
+            var ratio = FullChargeCapacityMwh * 100d / DesignCapacityMwh;
+            return Math.Round(Math.Clamp(ratio, 0, HealthUpperTolerance), 1);
+        }
+    }
+
+    /// <summary>满充容量超设计容量 5% 以上：读数可能异常（容量未上报全/提供程序错位），不宜当成真“超新”。</summary>
+    public bool HealthSuspicious =>
+        HasValidCapacity && FullChargeCapacityMwh * 100d / DesignCapacityMwh > HealthUpperTolerance;
 
     public string HealthText => double.IsNaN(HealthPercent) ? "--" : $"{HealthPercent:0.#}%";
     public string DesignText => DesignCapacityMwh > 0 ? $"{DesignCapacityMwh / 1000d:0.0} Wh" : "--";
@@ -228,4 +247,105 @@ public sealed class InventoryItem
 
     /// <summary>次要说明（驱动版本、容量、固件等），显示在值下方的小字。</summary>
     public string Detail { get; init; } = "";
+}
+
+/// <summary>单项自检结论的分级。</summary>
+public enum HealthStatus
+{
+    /// <summary>正常通过。</summary>
+    Pass,
+    /// <summary>可用但有隐患 / 受限，建议关注。</summary>
+    Warn,
+    /// <summary>异常或缺失，影响功能。</summary>
+    Fail
+}
+
+/// <summary>一条稳定性自检结果。</summary>
+public sealed class HealthCheckItem
+{
+    public string Name { get; init; } = "";
+    public HealthStatus Status { get; init; }
+    public string Detail { get; init; } = "";
+    public string Suggestion { get; init; } = "";
+
+    public string StatusText => Status switch
+    {
+        HealthStatus.Pass => "通过",
+        HealthStatus.Warn => "警告",
+        _ => "异常"
+    };
+
+    /// <summary>供界面配色用的状态类别：ok / warn / error，对齐 StatusText 样式。</summary>
+    public string StatusKind => Status switch
+    {
+        HealthStatus.Pass => "ok",
+        HealthStatus.Warn => "warn",
+        _ => "error"
+    };
+
+    /// <summary>是否带建议（界面据此隐藏空建议行）。</summary>
+    public bool HasSuggestion => !string.IsNullOrWhiteSpace(Suggestion);
+}
+
+/// <summary>自检时采集的只读快照；由主模型在触发自检时一次性打包，避免自检层回读 UI / WMI。</summary>
+public sealed class HealthSnapshot
+{
+    public bool IsAdministrator { get; init; }
+
+    public double CpuTempC { get; init; }
+    public bool CpuLost { get; init; }
+    public double GpuTempC { get; init; }
+    public bool GpuLost { get; init; }
+
+    public string FanSource { get; init; } = "";
+    public int BiosAttributeCount { get; init; }
+    public bool IsDellGSeries { get; init; }
+    public bool IsTargetMachine { get; init; }
+    public string Badge { get; init; } = "";
+
+    public bool HasBattery { get; init; }
+    public double BatteryHealthPercent { get; init; }
+
+    public int MemoryModuleCount { get; init; }
+    public int DisplayCount { get; init; }
+    public int SystemDeviceCount { get; init; }
+    public int MicDeviceCount { get; init; }
+    public int CodecCount { get; init; }
+    public int EventCount { get; init; }
+
+    public string OutputDir { get; init; } = "";
+}
+
+/// <summary>一次自检的汇总结果。</summary>
+public sealed class HealthReport
+{
+    public List<HealthCheckItem> Items { get; } = new();
+
+    public int PassCount => Items.Count(i => i.Status == HealthStatus.Pass);
+    public int WarnCount => Items.Count(i => i.Status == HealthStatus.Warn);
+    public int FailCount => Items.Count(i => i.Status == HealthStatus.Fail);
+
+    /// <summary>总体结论：存在失败项 / 存在警告 / 全部通过。</summary>
+    public string OverallText =>
+        FailCount > 0 ? "存在异常项" : WarnCount > 0 ? "存在警告项" : "全部通过";
+
+    public string SummaryText =>
+        $"通过 {PassCount} · 警告 {WarnCount} · 异常 {FailCount}";
+
+    /// <summary>导出诊断包用的纯文本明细。</summary>
+    public string BuildText()
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("稳定性自检结论");
+        sb.AppendLine("时间：" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+        sb.AppendLine($"总体：{OverallText}（{SummaryText}）");
+        sb.AppendLine();
+        foreach (var item in Items)
+        {
+            sb.AppendLine($"[{item.StatusText}] {item.Name}：{item.Detail}");
+            if (!string.IsNullOrWhiteSpace(item.Suggestion))
+                sb.AppendLine("        建议：" + item.Suggestion);
+        }
+        return sb.ToString();
+    }
 }
