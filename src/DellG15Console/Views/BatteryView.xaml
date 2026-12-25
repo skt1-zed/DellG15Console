@@ -148,7 +148,8 @@
                                            HorizontalAlignment="Left" VerticalAlignment="Center" />
                                 <Slider Style="{StaticResource AccentSlider}" Margin="46,0,64,0"
                                         Minimum="{Binding Range.MinStart}" Maximum="{Binding Range.MaxStart}"
-                                        Value="{Binding Range.Start, Mode=TwoWay}" IsSnapToTickEnabled="True" TickFrequency="5" />
+                                        Value="{Binding Range.Start, Mode=TwoWay}" IsEnabled="{Binding Range.IsAvailable}"
+                                        IsSnapToTickEnabled="True" TickFrequency="5" />
                                 <TextBlock Text="{Binding Range.Start, StringFormat={}{0}%}" HorizontalAlignment="Right"
                                            VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextBrush}" />
                             </Grid>
@@ -158,7 +159,8 @@
                                            HorizontalAlignment="Left" VerticalAlignment="Center" />
                                 <Slider Style="{StaticResource AccentSlider}" Margin="46,0,64,0"
                                         Minimum="{Binding Range.MinStop}" Maximum="{Binding Range.MaxStop}"
-                                        Value="{Binding Range.Stop, Mode=TwoWay}" IsSnapToTickEnabled="True" TickFrequency="5" />
+                                        Value="{Binding Range.Stop, Mode=TwoWay}" IsEnabled="{Binding Range.IsAvailable}"
+                                        IsSnapToTickEnabled="True" TickFrequency="5" />
                                 <TextBlock Text="{Binding Range.Stop, StringFormat={}{0}%}" HorizontalAlignment="Right"
                                            VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextBrush}" />
                             </Grid>
