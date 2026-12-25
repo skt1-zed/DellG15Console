@@ -130,14 +130,16 @@ public sealed class BatteryViewModel : ObservableObject
         get
         {
             if (!Info.HasBattery) return "未检测到电池";
-            if (double.IsNaN(Info.HealthPercent)) return "电池未上报设计容量";
+            if (double.IsNaN(Info.HealthPercent)) return "设计容量未上报，无法计算健康度（充满后再查看）";
+            if (Info.HealthSuspicious) return "读数超出合理区间，容量数据可能未上报全，建议充满后复核";
 
+            var byCycle = Info.CycleCount >= 0 ? $" · 已循环 {Info.CycleCount} 次" : "";
             return Info.HealthPercent switch
             {
-                >= 90 => "状态良好，容量接近出厂水平",
-                >= 75 => "正常衰减范围，日常使用无影响",
-                >= 60 => "容量已明显下降，可考虑更换",
-                _ => "容量衰减较大，建议更换电池"
+                >= 90 => "状态良好，容量接近出厂水平" + byCycle,
+                >= 75 => "正常衰减范围，日常使用无影响" + byCycle,
+                >= 60 => "容量已明显下降，可考虑更换" + byCycle,
+                _ => "容量衰减较大，建议更换电池" + byCycle
             };
         }
     }
@@ -376,6 +378,7 @@ public sealed class SettingsViewModel : ObservableObject
     public ICommand? RefreshCommand { get; set; }
     public ICommand? CopyCommand { get; set; }
     public ICommand? ExportCommand { get; set; }
+    public ICommand? RunHealthCheckCommand { get; set; }
     public ICommand? LearnGKeyCommand { get; set; }
     public ICommand? ClearGKeyCommand { get; set; }
     public ICommand? SyncFirmwareCommand { get; set; }
@@ -646,7 +649,7 @@ public sealed class SettingsViewModel : ObservableObject
             var progress = new Progress<string>(text => UpdateStatusText = text);
             var staged = await UpdateService.DownloadAsync(_pendingUpdate, progress);
 
-            UpdateStatusText = "校验通过，正在替换并重启…";
+            UpdateStatusText = "校验通过，正在解压更新并重启…";
             UpdateService.LaunchInstaller(staged, _manifestUrl);
             UpdateRestartRequested?.Invoke(this, EventArgs.Empty);
         }
@@ -666,6 +669,22 @@ public sealed class SettingsViewModel : ObservableObject
         get => _diagnostics;
         set => Set(ref _diagnostics, value);
     }
+
+    private HealthReport? _healthReport;
+
+    /// <summary>最近一次稳定性自检结果；未运行时为 null，界面据此隐藏明细。</summary>
+    public HealthReport? HealthReport
+    {
+        get => _healthReport;
+        set
+        {
+            if (Set(ref _healthReport, value))
+                OnPropertyChanged(nameof(HasReport));
+        }
+    }
+
+    /// <summary>是否已有自检结果（界面显隐用）。</summary>
+    public bool HasReport => _healthReport != null;
 
     public ObservableCollection<BiosAttributeInfo> Capabilities { get; } = new();
 }
