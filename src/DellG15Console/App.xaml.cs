@@ -32,6 +32,20 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // 录制管线隔离子进程（路线丙）：同一 exe 以 --rec-child 拉起，在独立干净进程内
+        // 完成 libobs 初始化 + 原生 WASAPI 采集 + 出片；不拉起主窗口/提权/传感器。
+        if (e.Args.Any(a => string.Equals(a, "--rec-child", StringComparison.OrdinalIgnoreCase)))
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            int code = Services.RecChildHost.Run(e.Args);
+            Services.LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] [rec-child] Run 返回 code={code} runMs={sw.ElapsedMilliseconds}\n");
+            // 一次性子进程：成片已在 obs.Stop 排空写盘、录制图也已 Dispose，
+            // 不必再走 WPF Application.Shutdown/Dispatcher 的优雅退出流程（实测该段会多滞留约 5s，
+            // 多为遗留原生线程/消息循环收尾）。直接强制退出，由 OS 回收剩余原生资源。
+            Environment.Exit(code);
+            return;
+        }
+
         // 清单是 asInvoker（图标才没有盾牌），真正需要权限时在这里自己提一次。
         // 必须在单实例锁之前：提权后的新进程才是唯一的"正主"。
         if (!IsElevated())
@@ -62,6 +76,11 @@ public partial class App : Application
             RecordError("AppDomain", args.ExceptionObject as Exception);
             // 后台线程致命崩溃：进程马上要没了，先撤托盘图标 + 散热回默认，别留幽灵图标和激进档位
             try { (MainWindow as MainWindow)?.EmergencyCleanup(); } catch { }
+        };
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            RecordError("Task", args.Exception);
+            args.SetObserved();
         };
     }
 
