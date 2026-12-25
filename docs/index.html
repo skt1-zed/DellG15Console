@@ -346,16 +346,16 @@ const REPO = { owner: "skt1-zed", repo: "DellG15Console" };
 const FALLBACK = {
   current: {
     version: "3.7.0",
-    date: "2026-12-24",
-    title: "录屏设备选择与能力自适应",
+    date: "2026-12-25",
+    title: "稳定性加固与录屏自适应",
     machine: "Dell G 系列",
     stack: "WPF · .NET 10 · 便携整包 · Windows x64",
     notes: [
-      "录屏可分别选择系统声 / 麦克风采集设备并记忆；编码、分辨率、比例、帧率按本机显示器与显卡能力自适应。",
-      "优化录屏界面、预览窗与悬浮停止窗；修复区域框选、长录像合并超时、分辨率配置校验；修复进入录屏界面偶发闪退。"
+      "日志并发写入加锁兜底，后台线程未观察异常统一捕获记录，配置与快捷键改为原子写入，避免断电损坏。",
+      "保留录屏系统声 / 麦克风设备选择、编码 / 分辨率 / 比例 / 帧率自适应，以及录屏界面与悬浮停止窗优化。"
     ],
     exe:    { name: "", url: "", size: 0, sha256: "" },
-    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.0/DellG15Console-win-x64.zip", size: 150597717, sha256: "978f6496973e802acccc003de967dc7f54845c494f5c6fc6a8e91793fbae4c94" },
+    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.0/DellG15Console-win-x64.zip", size: 150604149, sha256: "d8e0b48fc83cf7c462a5cdaa492a2c637047e3678338b5e5eba51dbcdcdf4e4b" },
     manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.0/update-manifest.json" }
   }
 };
