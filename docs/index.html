@@ -385,11 +385,22 @@ function copyText(text){
 }
 
 /* ===== 解析 GitHub Release ===== */
+function cleanMdLine(line){
+  return line
+    .replace(/^\s*#{1,6}\s*/, "")
+    .replace(/^\s*>\s*/, "")
+    .replace(/^\s*[-*•]\s*/, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/`/g, "")
+    .trim();
+}
 function parseNotes(body){
   if(!body) return [];
   return body.split(/\r?\n/)
-    .map(l => l.replace(/^\s*[-*•]\s*/, "").trim())
+    .map(cleanMdLine)
     .filter(Boolean)
+    .filter(l => !/^-{3,}$|^\*{3,}$/.test(l))
     .filter(l => !/^sha256/i.test(l));
 }
 function parseShas(body){
