@@ -1,21 +1,22 @@
-# GConsole v3.6.22
+# GConsole v3.7.0
 
 [![最新版本](https://img.shields.io/github/v/release/skt1-zed/DellG15Console?label=最新版本&color=3B9EFF)](https://github.com/skt1-zed/DellG15Console/releases/latest)
 [![发布站点](https://img.shields.io/badge/发布站点-在线-3B9EFF)](https://skt1-zed.github.io/DellG15Console/)
 
 [⬇ **下载最新版本**](https://github.com/skt1-zed/DellG15Console/releases/latest) ｜ [🌐 **在线发布站**](https://skt1-zed.github.io/DellG15Console/)
 
-面向戴尔 G 系列游戏本的轻量本地控制台：实时监控温度 / 功耗 / 占用，切换散热、显卡、充电策略、键盘背光与设备开关。WPF + .NET 8 单文件，离线运行，不装后台服务。
+面向戴尔 G 系列游戏本的轻量本地控制台：实时监控温度 / 功耗 / 占用，切换散热、显卡、充电策略、键盘背光与设备开关，内置录屏一键出片。WPF + .NET 10 便携整包，离线运行，不装后台服务。
 
 ## 核心特性
 
-- ⚡ **极速轻量**：原生 WPF + 单文件自包含，约 64 MB；空载约 1% CPU、内存约 260 MB，单进程无常驻子代理。
+- ⚡ **极速轻量**：原生 WPF + .NET 10 散文件便携整包，解压即用；空载约 1% CPU、内存约 260 MB，单进程无常驻子代理。
 - 📊 **实时监测**：CPU / GPU 温度、功耗、占用率、频率、风扇转速与内存详情，1 秒级采样，附 90 秒温度曲线。
 - 🌀 **散热直控**：EC 直通切换风扇曲线（静音 / 均衡 / 冷却 / G 模式），写完回读固件交叉校验，界面标注「立即生效 / 重启后生效」。
 - 🎮 **显卡与核心**：混合输出 / 独显直连切换，可用核心数、Speed Shift 可调。
 - 🔋 **电池与充电**：健康度（设计容量 / 满充容量 / 循环次数），五种充电策略，支持自定义充电起止区间。
 - 🎨 **键盘背光**：档位与常亮 / 彩色 / 呼吸 / 波浪方案，交流电与电池两套超时可分别设置。
 - 🔌 **设备开关**：摄像头 / 麦克风 / 网卡 / 蓝牙 / 扬声器一键开关；机身 G 键可学习绑定。
+- 🎥 **内置录屏**：全屏与区域框选采集，输出 MP4；系统声 / 麦克风可分别选择采集设备并记忆，画面比例可选，编码支持 H.264 / H.265 / AV1，分辨率、比例、帧率按本机显示器与显卡能力自适应，悬浮停止窗一键结束录制。
 - 🔒 **离线隐私**：平时不联网，配置与诊断只留本机，诊断文本一键复制导出，删除即清理。
 
 ## 实测硬件
@@ -26,7 +27,7 @@
 
 ## 安装运行
 
-1. 在 [Releases](https://github.com/skt1-zed/DellG15Console/releases/latest) 下载 `DellG15Console.exe`（或 `DellG15Console-win-x64.zip` 解压后运行）。
+1. 在 [Releases](https://github.com/skt1-zed/DellG15Console/releases/latest) 下载 `DellG15Console-win-x64.zip`，解压后运行 `bin\64bit\DellG15Console.exe`。
 2. 双击启动；程序请求管理员权限（读取传感器、写 BIOS 属性需要）。拒绝提权时进入只读模式，CPU 温度/功耗/实时频率可能受限，写操作置灰。
 3. 系统要求：Windows 10 / 11 x64；自包含部署，目标机无需安装 .NET 运行时。
 
@@ -42,12 +43,11 @@
 build.cmd
 ```
 
-或手动发布：
+或手动发布（散文件自包含，非单文件；obs 内核 / 录制插件 / ffmpeg 随包便携布局）：
 
 ```bat
 dotnet publish src\DellG15Console\DellG15Console.csproj -c Release -r win-x64 ^
-  --self-contained true -p:PublishSingleFile=true ^
-  -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+  --self-contained true -p:PublishSingleFile=false -p:DebugType=None
 ```
 
-产物：`dist\win-x64\DellG15Console.exe`（自包含，目标机无需装 .NET）。
+产物为散文件便携整包（`bin\64bit` + `obs-plugins` / `data` / `tools`），再由 `scripts\layout-portable.ps1` 重排便携层级、打包为 zip；自包含，目标机无需装 .NET。
