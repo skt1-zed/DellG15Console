@@ -48,6 +48,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly DispatcherTimer _toastTimer;
 
     private List<MemoryModuleInfo> _memory = new();
+    private List<BiosControlViewModel>? _switches;
+    private BatteryInfo _battery = new();
+    private List<InventoryItem> _inventory = new();
     private bool _sampling;
     private bool _disposed;
     private object? _currentPage;
@@ -82,11 +85,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         // 缩短概览首拍传感器读数等待（WarmUp 内部幂等，重复调用不会重复开层）。
         _monitor.WarmUp();
 
-        _bios.Refresh();
+        // BIOS 属性枚举（dcim 三次 WMI）移到后台线程，与机型/内存探测并行；完成后回填各控制项。
+        _ = LoadBiosAsync();
         Device = DeviceDetector.Detect();
         _memory = MemoryInfoProvider.Read();
-        Battery = BatteryInfoProvider.Read();
-        Inventory = SystemInventoryProvider.Read(Device, Battery);
+        // 电池与系统清单（10+ 次 WMI）移到后台线程读取，避免串行阻塞首屏；完成后回 UI 线程回填。
+        _ = LoadInventoryAsync();
 
         Sensors = new SensorHub();
 
@@ -235,7 +239,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new[] { "KbdBacklightTimeoutBatt" },
             TimeoutOptions());
 
-        var switches = new List<BiosControlViewModel>
+        _switches = new List<BiosControlViewModel>
         {
             BuildSwitch("摄像头", "BIOS 属性 Camera", new[] { "Camera" }, "关闭后系统里看不到摄像头，隐私场景很实用。"),
             BuildSwitch("麦克风", "BIOS 属性 Microphone", new[] { "Microphone" }, "硬件级禁用内置麦克风。"),
@@ -244,14 +248,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             BuildSwitch("内置扬声器", "BIOS 属性 InternalSpeaker", new[] { "InternalSpeaker" }, "关闭后只能用耳机或外接音箱。")
         };
 
-        // ---- 分页 ----
-        var performance = new PerformanceViewModel(Sensors, Thermal, Graphics, Cores, SpeedShift,
-            "机身 G 键改的是固件里的档位，程序每 3 秒对一次固件，连读两次确认真变了才把 EC 一起切过去——按 G 键等于点一次 G 模式。");
-
+        // 性能 / 外设 / 电池 / 系统页的 ViewModel 推迟到首次导航再构造（BuildPage），首屏只装配概览页。
         Lighting = new KeyboardLightingViewModel(_bios);
-
-        var devices = new DevicesViewModel(Keyboard, TimeoutAc, TimeoutBatt, Lighting, switches,
-            "背光档位与超时都由 BIOS 保存，重装系统也不会丢。");
 
         Settings = new SettingsViewModel();
 
@@ -288,12 +286,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Machine = BuildMachineProfile();
 
         _pages["overview"] = new OverviewViewModel(Sensors, Device, _memory, Thermal);
-        _pages["performance"] = performance;
         _recorderVm = new RecorderViewModel(_recorder, Sensors);
         _pages["recorder"] = _recorderVm;
-        _pages["battery"] = new BatteryViewModel(BatterySet, Sensors);
-        _pages["devices"] = devices;
-        _pages["system"] = new SystemViewModel(Inventory, Machine);
         _pages["settings"] = Settings;
 
         // 启动默认落在概览页（不再恢复上次停留的页面）；命令行 --page 会在构造后再跳转到指定页
@@ -352,7 +346,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ModeLabel = Thermal.CurrentLabel;
         RefreshTraySummary();
 
-        BuildDiagnostics();
+        // 诊断文本/能力清单只在设置页复制、导出诊断时按需构建。启动同步拼会撞上后台硬件层建树的
+        // _gate 锁等待（秒级），白白阻塞首屏；这里不预构建，首拍采样照常启动。
         StartSampling();
 
         // 录制开始弹出悬浮小窗，结束后自动关闭；主窗口收进托盘后悬浮窗仍置顶可见。
@@ -415,8 +410,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string MachineShortSpec => Machine.ShortSpec;
     public string MachineBadge => Machine.Badge;
     public bool MachineIsTarget => Machine.IsTargetMachine;
-    public List<InventoryItem> Inventory { get; }
-    public BatteryInfo Battery { get; }
+    public List<InventoryItem> Inventory
+    {
+        get => _inventory;
+        private set
+        {
+            _inventory = value;
+            OnPropertyChanged();
+        }
+    }
+    public BatteryInfo Battery
+    {
+        get => _battery;
+        private set
+        {
+            _battery = value;
+            OnPropertyChanged();
+        }
+    }
     public BatteryAttributeSet BatterySet { get; }
 
     public BiosControlViewModel Thermal { get; }
@@ -517,13 +528,22 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             if (!Set(ref _currentNav, value) || value is null) return;
 
-            if (_pages.TryGetValue(value.Key, out var page)) CurrentPage = page;
+            if (!_pages.TryGetValue(value.Key, out var page))
+            {
+                page = BuildPage(value.Key);
+                if (page is not null) _pages[value.Key] = page;
+            }
+            if (page is not null) CurrentPage = page;
             OnPropertyChanged(nameof(CurrentNavTitle));
             OnPropertyChanged(nameof(CurrentNavCaption));
 
             // 录屏页预览/电平仅在页面可见且窗口前台时激活；后台状态下不拉起抓屏与音频回路
             if (value.Key == "recorder") ActivateRecorder();
             else DeactivateRecorder();
+
+            // 诊断文本按需构建：首屏不预拼；首次进入设置页时硬件层早已就绪，现拼一次避免诊断框空白。
+            if (value.Key == "settings" && string.IsNullOrEmpty(Settings.Diagnostics))
+                BuildDiagnostics();
 
             // 记住上次停留的页面，下次启动直接回到这里
             AppSettings.Current.LastNavKey = value.Key;
@@ -536,6 +556,94 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         var target = NavItems.FirstOrDefault(n => string.Equals(n.Key, key, StringComparison.OrdinalIgnoreCase));
         if (target is not null) CurrentNav = target;
+    }
+
+    /// <summary>首次进入非首屏分页时才构造对应 ViewModel，构造结果缓存在 <see cref="_pages"/>。</summary>
+    private object? BuildPage(string key)
+    {
+        switch (key)
+        {
+            case "performance":
+                return new PerformanceViewModel(Sensors, Thermal, Graphics, Cores, SpeedShift,
+                    "机身 G 键改的是固件里的档位，程序每 3 秒对一次固件，连读两次确认真变了才把 EC 一起切过去——按 G 键等于点一次 G 模式。");
+            case "battery":
+                return new BatteryViewModel(BatterySet, Sensors);
+            case "devices":
+                return new DevicesViewModel(Keyboard, TimeoutAc, TimeoutBatt, Lighting, _switches!,
+                    "背光档位与超时都由 BIOS 保存，重装系统也不会丢。");
+            case "system":
+                return new SystemViewModel(Inventory, Machine);
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>后台线程读取电池与系统清单，完成后回 UI 线程回填；失败用空占位，不阻塞首屏。</summary>
+    private async Task LoadInventoryAsync()
+    {
+        try
+        {
+            var (bat, inv) = await Task.Run(() =>
+            {
+                var b = BatteryInfoProvider.Read();
+                var i = SystemInventoryProvider.Read(Device, b, _memory);
+                return (b, i);
+            }).ConfigureAwait(true);
+
+            if (_disposed) return;
+            Battery = bat;
+            Inventory = inv;
+            // 清单 / 电池到位后重算机型识别卡（配置摘要、电池行），并回写已构造的系统页。
+            Machine = BuildMachineProfile();
+
+            if (_pages.TryGetValue("system", out var sp) && sp is SystemViewModel sys)
+                sys.Items = inv;
+        }
+        catch (Exception ex)
+        {
+            LogWriter.Append("error.log", $"[启动] 后台读取电池/清单失败：{ex.Message}\n");
+            if (_disposed) return;
+            Battery = new BatteryInfo();
+            Inventory = new List<InventoryItem>();
+        }
+    }
+
+    /// <summary>后台枚举 BIOS 属性（dcim WMI），完成后回 UI 线程回填各控制项与机型卡。</summary>
+    private async Task LoadBiosAsync()
+    {
+        try
+        {
+            await Task.Run(() => _bios.Refresh()).ConfigureAwait(true);
+            if (_disposed) return;
+            ReloadBiosControls();
+            Machine = BuildMachineProfile();
+            OnPropertyChanged(nameof(CapabilityText));
+            OnPropertyChanged(nameof(BiosReady));
+        }
+        catch (Exception ex)
+        {
+            LogWriter.Append("error.log", $"[启动] 后台枚举 BIOS 属性失败：{ex.Message}\n");
+        }
+    }
+
+    /// <summary>BIOS 表就绪后，重新拉一遍各枚举/区间/背光控制项的当前值与可用态。</summary>
+    private void ReloadBiosControls()
+    {
+        Thermal.Reload();
+        Graphics.Reload();
+        Cores.Reload();
+        SpeedShift.Reload();
+        Charge.Reload();
+        Advanced.Reload();
+        Range.Reload();
+        Keyboard.Reload();
+        TimeoutAc.Reload();
+        TimeoutBatt.Reload();
+        if (_switches is not null)
+        {
+            foreach (var item in _switches) item.Reload();
+        }
+        Lighting.Refresh();
     }
 
     public string CurrentNavTitle => CurrentNav?.Title ?? "";
@@ -951,28 +1059,32 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     // ---------------- 诊断 ----------------
 
     /// <summary>把当前只读状态打包成自检快照；自检与诊断包导出共用。</summary>
-    private HealthSnapshot BuildHealthSnapshot() => new()
+    private HealthSnapshot BuildHealthSnapshot()
     {
-        IsAdministrator = IsAdministrator,
-        CpuTempC = Sensors.CpuTempValue,
-        CpuLost = Sensors.CpuTempLost,
-        GpuTempC = Sensors.GpuTempValue,
-        GpuLost = Sensors.GpuTempLost,
-        FanSource = Sensors.FanSource,
-        BiosAttributeCount = _bios.AttributeCount,
-        IsDellGSeries = Device.IsDellGSeries,
-        IsTargetMachine = Machine.IsTargetMachine,
-        Badge = Machine.Badge,
-        HasBattery = Battery.HasBattery,
-        BatteryHealthPercent = Battery.HealthPercent,
-        MemoryModuleCount = _memory.Count,
-        DisplayCount = _recorder.DisplayOptions.Count,
-        SystemDeviceCount = _recorder.SystemDevices.Count,
-        MicDeviceCount = _recorder.MicDevices.Count,
-        CodecCount = _recorder.Codecs.Count,
-        EventCount = Sensors.Events.Count,
-        OutputDir = _recorder.OutputDirText
-    };
+        _recorder.EnsureBuilt();
+        return new()
+        {
+            IsAdministrator = IsAdministrator,
+            CpuTempC = Sensors.CpuTempValue,
+            CpuLost = Sensors.CpuTempLost,
+            GpuTempC = Sensors.GpuTempValue,
+            GpuLost = Sensors.GpuTempLost,
+            FanSource = Sensors.FanSource,
+            BiosAttributeCount = _bios.AttributeCount,
+            IsDellGSeries = Device.IsDellGSeries,
+            IsTargetMachine = Machine.IsTargetMachine,
+            Badge = Machine.Badge,
+            HasBattery = Battery.HasBattery,
+            BatteryHealthPercent = Battery.HealthPercent,
+            MemoryModuleCount = _memory.Count,
+            DisplayCount = _recorder.DisplayOptions.Count,
+            SystemDeviceCount = _recorder.SystemDevices.Count,
+            MicDeviceCount = _recorder.MicDevices.Count,
+            CodecCount = _recorder.Codecs.Count,
+            EventCount = Sensors.Events.Count,
+            OutputDir = _recorder.OutputDirText
+        };
+    }
 
     private void RunHealthCheck()
     {
@@ -1090,7 +1202,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         sb.AppendLine("  散热直通：" + _thermal.Status);
         sb.AppendLine($"  G 键跟随：{_gKeyFollowText}（固件当前 {_lastFirmwareThermal}）");
         sb.AppendLine("  G 键热键：" + _hotkey.Status);
-        sb.AppendLine("  开机自启：" + StartupService.Describe(StartupService.Query()));
+        sb.AppendLine("  开机自启：" + (string.IsNullOrEmpty(Settings.StartupStatusText) ? "未探测" : Settings.StartupStatusText));
         sb.AppendLine("  关闭按钮：" + (Settings.MinimizeOnClose ? "收进托盘" : "退出程序"));
 
         // 转速已经读到时就不要再重复一遍同样的句子，只在失败时补一条探测结论
