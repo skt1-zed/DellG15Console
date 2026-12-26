@@ -115,7 +115,8 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     private string _outputDir = "";
     private bool _isRecording;
     private int _regionX, _regionY, _regionW, _regionH;
-    private readonly int _refreshRate;
+    private int _refreshRate;
+    private bool _built;
 
     private AudioCaptureService? _systemCapture;
     private AudioCaptureService? _micCapture;
@@ -168,9 +169,46 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
     public ScreenRecorderService()
     {
+        // 设备枚举、显卡/刷新率探测、档位选项装配全部推迟到首次进入录屏页（EnsureBuilt），
+        // 避免 WMI / WASAPI 枚举阻塞主窗口首屏。
+        // 读回上次框选的区域矩形（纯设置读取，无枚举）
+        _regionX = AppSettings.Current.RecorderRegionX;
+        _regionY = AppSettings.Current.RecorderRegionY;
+        _regionW = AppSettings.Current.RecorderRegionW;
+        _regionH = AppSettings.Current.RecorderRegionH;
+        _outputDir = AppSettings.Current.RecorderOutputDir;
+        RefreshRegionText();
+
+        StartCommand = new AsyncRelayCommand(_ => StartAsync(), _ => !IsRecording);
+        StopCommand = new AsyncRelayCommand(_ => StopAsync(), _ => IsRecording && !_stopping);
+        PickRegionCommand = new RelayCommand(_ => PickRegion(), _ => !IsRecording);
+        BrowseDirCommand = new RelayCommand(_ => BrowseDir(), _ => !IsRecording);
+        OpenFolderCommand = new RelayCommand(_ => OpenOutputFolder(), _ => !IsRecording);
+        ToggleSystemMuteCommand = new RelayCommand(_ => IsSystemMuted = !IsSystemMuted, _ => !IsRecording && IsSystemIncluded);
+        ToggleMicMuteCommand = new RelayCommand(_ => IsMicMuted = !IsMicMuted, _ => !IsRecording && IsMicIncluded);
+        RemoveMicCommand = new RelayCommand(_ => RemoveMic(), _ => !IsRecording && IsMicIncluded);
+
+        _tick = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+        _tick.Tick += (_, _) => RefreshRecordingStats();
+
+        _levelTick = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(120) };
+        _levelTick.Tick += (_, _) => RefreshLevels();
+        // 电平监听（系统声回环 + 麦克风）按需启停：仅录屏页可见且窗口前台时才开回路，
+        // 避免两路 WASAPI 采集在后台常驻抢 CPU/音频会话。
+    }
+
+    /// <summary>
+    /// 首次进入录屏页 / 开始录制前，惰性完成显卡、刷新率、分辨率、音频端点与档位选项的探测装配。
+    /// 幂等：重复调用直接返回。
+    /// </summary>
+    public void EnsureBuilt()
+    {
+        if (_built) return;
+        _built = true;
+
         var (screenW, screenH) = PrimaryScreen();
-        ScreenWidth = screenW;
-        ScreenHeight = screenH;
+        _screenWidth = screenW;
+        _screenHeight = screenH;
         _refreshRate = PrimaryRefreshRate();
         GpuSummary = DetectGpuSummary();
 
@@ -205,36 +243,12 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
         SelectedSystemDevice = SystemDevices.FirstOrDefault(d => d.Key == AppSettings.Current.RecorderSystemDeviceId) ?? SystemDevices[0];
         SelectedMicDevice = MicDevices.FirstOrDefault(d => d.Key == AppSettings.Current.RecorderMicDeviceId) ?? MicDevices[0];
-
-        // 读回上次框选的区域矩形
-        _regionX = AppSettings.Current.RecorderRegionX;
-        _regionY = AppSettings.Current.RecorderRegionY;
-        _regionW = AppSettings.Current.RecorderRegionW;
-        _regionH = AppSettings.Current.RecorderRegionH;
-        _outputDir = AppSettings.Current.RecorderOutputDir;
-        RefreshRegionText();
-
-        StartCommand = new AsyncRelayCommand(_ => StartAsync(), _ => !IsRecording);
-        StopCommand = new AsyncRelayCommand(_ => StopAsync(), _ => IsRecording && !_stopping);
-        PickRegionCommand = new RelayCommand(_ => PickRegion(), _ => !IsRecording);
-        BrowseDirCommand = new RelayCommand(_ => BrowseDir(), _ => !IsRecording);
-        OpenFolderCommand = new RelayCommand(_ => OpenOutputFolder(), _ => !IsRecording);
-        ToggleSystemMuteCommand = new RelayCommand(_ => IsSystemMuted = !IsSystemMuted, _ => !IsRecording && IsSystemIncluded);
-        ToggleMicMuteCommand = new RelayCommand(_ => IsMicMuted = !IsMicMuted, _ => !IsRecording && IsMicIncluded);
-        RemoveMicCommand = new RelayCommand(_ => RemoveMic(), _ => !IsRecording && IsMicIncluded);
-
-        _tick = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
-        _tick.Tick += (_, _) => RefreshRecordingStats();
-
-        _levelTick = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(120) };
-        _levelTick.Tick += (_, _) => RefreshLevels();
-        // 电平监听（系统声回环 + 麦克风）按需启停：仅录屏页可见且窗口前台时才开回路，
-        // 避免两路 WASAPI 采集在后台常驻抢 CPU/音频会话。
     }
 
-    /// <summary>激活录屏页：未在录制时启动只读电平监听回路。</summary>
+    /// <summary>激活录屏页：先完成首次选项装配，未在录制时启动只读电平监听回路。</summary>
     public void Activate()
     {
+        EnsureBuilt();
         _active = true;
         if (!IsRecording)
         {
@@ -275,14 +289,15 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         if (!IsRecording && _active) _meter.Start(IsSystemIncluded, IsMicIncluded);
     }
 
-    public int ScreenWidth { get; }
-    public int ScreenHeight { get; }
+    private int _screenWidth, _screenHeight;
+    public int ScreenWidth => _screenWidth;
+    public int ScreenHeight => _screenHeight;
 
     /// <summary>探测到的显卡厂商摘要（只读，用于录屏页展示）。</summary>
-    public string GpuSummary { get; }
+    public string GpuSummary { get; private set; } = "";
 
     /// <summary>自适应识别结果：分辨率 · 刷新率 · 显卡，只读展示。</summary>
-    public string CaptureCapabilityText { get; }
+    public string CaptureCapabilityText { get; private set; } = "--";
 
     /// <summary>桌面声电平条高度（0–120），供 XAML 竖条绑定。</summary>
     public int SystemLevelHeight
@@ -363,16 +378,17 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         return (int)Math.Round(ratio * LevelBarHeight);
     }
 
-    public IReadOnlyList<RecorderOption> ModeOptions { get; }
-    public IReadOnlyList<RecorderOption> Resolutions { get; }
-    public IReadOnlyList<RecorderOption> AspectRatios { get; }
-    public IReadOnlyList<RecorderOption> FpsOptions { get; }
-    public IReadOnlyList<RecorderOption> Qualities { get; }
-    public IReadOnlyList<RecorderOption> Codecs { get; }
-    public IReadOnlyList<RecorderOption> AudioModes { get; }
-    public IReadOnlyList<RecorderOption> DisplayOptions { get; }
-    public IReadOnlyList<RecorderOption> SystemDevices { get; }
-    public IReadOnlyList<RecorderOption> MicDevices { get; }
+    private static readonly IReadOnlyList<RecorderOption> EmptyOptions = Array.Empty<RecorderOption>();
+    public IReadOnlyList<RecorderOption> ModeOptions { get; private set; } = EmptyOptions;
+    public IReadOnlyList<RecorderOption> Resolutions { get; private set; } = EmptyOptions;
+    public IReadOnlyList<RecorderOption> AspectRatios { get; private set; } = EmptyOptions;
+    public IReadOnlyList<RecorderOption> FpsOptions { get; private set; } = EmptyOptions;
+    public IReadOnlyList<RecorderOption> Qualities { get; private set; } = EmptyOptions;
+    public IReadOnlyList<RecorderOption> Codecs { get; private set; } = EmptyOptions;
+    public IReadOnlyList<RecorderOption> AudioModes { get; private set; } = EmptyOptions;
+    public IReadOnlyList<RecorderOption> DisplayOptions { get; private set; } = EmptyOptions;
+    public IReadOnlyList<RecorderOption> SystemDevices { get; private set; } = EmptyOptions;
+    public IReadOnlyList<RecorderOption> MicDevices { get; private set; } = EmptyOptions;
 
     public ICommand StartCommand { get; }
     public ICommand StopCommand { get; }
@@ -883,6 +899,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     {
         if (IsRecording) return;
 
+        EnsureBuilt();
         PruneLegacyTempDirs();
 
         var ffmpeg = ResolveFfmpeg();
