@@ -25,11 +25,13 @@ public static class DeviceDetector
         string serviceTag = "";
         string board = "";
 
-        foreach (var row in Wmi.Query("SELECT Manufacturer, Model, SystemFamily FROM Win32_ComputerSystem"))
+        string chassis = "";
+        foreach (var row in Wmi.Query("SELECT Manufacturer, Model, SystemFamily, PCSystemType FROM Win32_ComputerSystem"))
         {
             manufacturer = row.GetString("Manufacturer");
             model = row.GetString("Model");
             family = row.GetString("SystemFamily");
+            chassis = ChassisText(row.GetInt("PCSystemType"));
         }
 
         foreach (var row in Wmi.Query("SELECT Name, Version, SKUNumber FROM Win32_ComputerSystemProduct"))
@@ -50,8 +52,6 @@ public static class DeviceDetector
         {
             board = row.GetString("Product");
         }
-
-        var chassis = ReadChassis();
 
         // 机型串跨多个字段：Model（常见）、ProductName（SMBIOS 产品名）、SystemFamily（产品线）、
         // SKU、产品版本号、主板型号。任一位置出现 G 系列代号或四位机型代码都纳入匹配，
@@ -114,30 +114,17 @@ public static class DeviceDetector
         return match.Success ? match.Groups[1].Value : "";
     }
 
-    /// <summary>
-    /// 机箱类型。Win32_SystemEnclosure.ChassisTypes 是 UInt16 数组，WMI 桥接过来不好读，
-    /// 所以优先用 Win32_ComputerSystem.PCSystemType（1 台式 / 2 笔记本 / 3 工作站…）。
-    /// </summary>
-    private static string ReadChassis()
+    /// <summary>Win32_ComputerSystem.PCSystemType（1 台式 / 2 笔记本 / 3 工作站…）映射为中文机箱类型。</summary>
+    private static string ChassisText(int pcSystemType) => pcSystemType switch
     {
-        foreach (var row in Wmi.Query("SELECT PCSystemType FROM Win32_ComputerSystem"))
-        {
-            var text = row.GetInt("PCSystemType") switch
-            {
-                1 => "台式机",
-                2 => "笔记本",
-                3 => "工作站",
-                4 => "企业服务器",
-                5 => "小型服务器",
-                6 => "个人服务器",
-                _ => ""
-            };
-
-            if (text.Length > 0) return text;
-        }
-
-        return "";
-    }
+        1 => "台式机",
+        2 => "笔记本",
+        3 => "工作站",
+        4 => "企业服务器",
+        5 => "小型服务器",
+        6 => "个人服务器",
+        _ => ""
+    };
 
     /// <summary>Win32_BIOS.ReleaseDate 是 "20240115000000.000000+000" 形式。</summary>
     private static string FormatBiosDate(string raw)
