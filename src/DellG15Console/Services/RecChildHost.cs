@@ -53,13 +53,14 @@ internal static class RecChildHost
         IScreenCaptureBackend? capture = null;
         Thread? frameThread = null;
         FrameScaler? scaler = null;
+        string? bundleRoot = null;
         var running = true;
         var sw = Stopwatch.StartNew();
         long frameJoin1Ms = 0, obsStopMs = 0;
 
         try
         {
-            var bundleRoot = ResolveBundleRoot();
+            bundleRoot = ResolveBundleRoot();
             if (bundleRoot == null)
             {
                 LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] [rec-child] bundle 缺失\n");
@@ -205,6 +206,9 @@ internal static class RecChildHost
             var obsDisposeMs = sw.ElapsedMilliseconds;
             LogWriter.Append("audio-debug.log",
                 $"[{DateTime.Now:HH:mm:ss}] [rec-child] 收尾分段: frameJoin2={frameJoin2Ms}ms evtDispose={evtDisposeMs}ms captureDispose={capDisposeMs}ms obsDispose={obsDisposeMs}ms\n");
+
+            // 出片文件已关闭后，无损把 moov 前置（faststart），改善部分播放器二次起播/首帧加载；失败保留原片。
+            RemuxFastStart(ResolveFfmpeg(bundleRoot), outPath);
         }
     }
 
@@ -219,6 +223,65 @@ internal static class RecChildHost
         if (File.Exists(Path.Combine(root, "data", "libobs", "default.effect"))) return root;
 
         return null;
+    }
+
+    private static string? ResolveFfmpeg(string? bundleRoot)
+    {
+        var baseDir = AppContext.BaseDirectory;
+        var candidates = new[]
+        {
+            Path.Combine(baseDir, "tools", "ffmpeg", "ffmpeg.exe"),
+            Path.Combine(bundleRoot ?? "", "tools", "ffmpeg", "ffmpeg.exe"),
+            Path.GetFullPath(Path.Combine(baseDir, "..", "..", "tools", "ffmpeg", "ffmpeg.exe")),
+        };
+        foreach (var c in candidates)
+        {
+            if (!string.IsNullOrEmpty(c) && File.Exists(c)) return c;
+        }
+        return null;
+    }
+
+    /// <summary>无损把 MP4 的 moov 前置（faststart）；不重编码，失败或超时均保留原片。</summary>
+    private static void RemuxFastStart(string? ffmpeg, string inPath)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(ffmpeg) || !File.Exists(ffmpeg) ||
+                string.IsNullOrEmpty(inPath) || !File.Exists(inPath)) return;
+
+            var tmp = inPath + ".faststart.tmp.mp4";
+            if (File.Exists(tmp)) File.Delete(tmp);
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = ffmpeg,
+                Arguments = $"-y -i \"{inPath}\" -c copy -movflags +faststart \"{tmp}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            using var p = Process.Start(psi);
+            if (p == null) return;
+            if (!p.WaitForExit(TimeSpan.FromSeconds(30)))
+            {
+                try { p.Kill(); } catch { }
+                try { File.Delete(tmp); } catch { }
+                return;
+            }
+            if (p.ExitCode != 0)
+            {
+                try { File.Delete(tmp); } catch { }
+                LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] faststart remux 退出码 {p.ExitCode}，保留原片\n");
+                return;
+            }
+            File.Move(tmp, inPath, overwrite: true);
+            LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] faststart remux 完成: {Path.GetFileName(inPath)}\n");
+        }
+        catch (Exception ex)
+        {
+            LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] faststart remux 异常: {ex.Message}\n");
+        }
     }
 
     private static string Arg(string[] args, int idx, string def) =>
