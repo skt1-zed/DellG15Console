@@ -196,7 +196,7 @@ public sealed class DxgiScreenCapture : IDisposable
                     else
                     {
                         EmptyFrames++;
-                        Thread.Sleep(5);
+                        Thread.Sleep(2);
                     }
                 }
                 catch (Exception ex)
@@ -207,7 +207,7 @@ public sealed class DxgiScreenCapture : IDisposable
             }
             else
             {
-                Thread.Sleep(5);
+                Thread.Sleep(2);
             }
         }
     }
