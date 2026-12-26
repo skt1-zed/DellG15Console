@@ -127,9 +127,8 @@ public static class MachineProfileService
             new() { Name = "BIOS 属性", State = biosAttributeCount > 0 ? $"{biosAttributeCount} 项" : "不可用", Ok = biosAttributeCount > 0 },
             new() { Name = "机身 G 键", State = string.IsNullOrWhiteSpace(gKeyStatus) ? "未探测" : gKeyStatus, Ok = gKeyStatus.Contains("已绑定", StringComparison.Ordinal) },
             new() { Name = "电池", State = hasBattery ? "已识别" : "未检测到", Ok = hasBattery },
-            // 以下三项在本机探测到的 AWCC / BIOS 通道里均无对应写入接口，如实标注未开放，不提供假控制。
+            // 以下两项在本机探测到的 AWCC / BIOS 通道里均无对应写入接口，如实标注未开放，不提供假控制。
             new() { Name = "自定义风扇曲线", State = "通道未开放", Ok = false },
-            new() { Name = "功耗墙 / TDP", State = "通道未开放", Ok = false },
             new() { Name = "EC 寄存器直写", State = "通道未开放", Ok = false }
         };
 
