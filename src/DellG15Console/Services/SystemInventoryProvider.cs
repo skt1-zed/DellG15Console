@@ -9,7 +9,7 @@ namespace DellG15Console.Services;
 /// </summary>
 public static class SystemInventoryProvider
 {
-    public static List<InventoryItem> Read(DeviceProfile profile, BatteryInfo? battery = null)
+    public static List<InventoryItem> Read(DeviceProfile profile, BatteryInfo? battery = null, List<MemoryModuleInfo>? memory = null)
     {
         var items = new List<InventoryItem>();
 
@@ -108,7 +108,7 @@ public static class SystemInventoryProvider
             items.Add(new InventoryItem { Group = "显示", Label = "显示器", Value = string.Join(" / ", monitors) });
 
         // ---------------- 内存 ----------------
-        var memory = MemoryInfoProvider.Read();
+        memory ??= MemoryInfoProvider.Read();
         if (memory.Count > 0)
         {
             var total = memory.Sum(m => m.CapacityGb);
