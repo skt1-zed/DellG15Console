@@ -212,13 +212,24 @@ public sealed class SystemViewModel : ObservableObject
 {
     private MachineProfile _machine;
 
-    private readonly List<InventoryItem> _items;
+    private List<InventoryItem> _items;
 
     public SystemViewModel(List<InventoryItem> items, MachineProfile machine)
     {
         _machine = machine;
         _items = items;
         Rebuild();
+    }
+
+    /// <summary>清单探测在后台回填后，重新注入整机清单并重建分组。</summary>
+    public List<InventoryItem> Items
+    {
+        get => _items;
+        set
+        {
+            _items = value;
+            Rebuild();
+        }
     }
 
     /// <summary>机型识别结果；只往「整机」清单里插几行，不额外占卡片。</summary>
@@ -359,9 +370,9 @@ public sealed class SettingsViewModel : ObservableObject
         matched.IsSelected = true;
         _intervalMs = matched.Ms;
 
-        // 自启的真实状态在系统里（计划任务 / 启动项），每次启动按实际探测结果回填开关
-        _startWithWindows = StartupService.IsEnabled;
-        _startupStatusText = StartupService.Describe(StartupService.Query());
+        // 自启的真实状态在系统里（计划任务 / 启动项），放到后台线程探测并回填，避免 schtasks 子进程阻塞首屏。
+        _startupStatusText = "正在探测开机自启…";
+        _ = LoadStartupAsync();
         _minimizeOnClose = AppSettings.Current.MinimizeOnClose;
         _isTopmost = AppSettings.Current.IsTopmost;
         _followExternal = AppSettings.Current.FollowExternal;
@@ -505,6 +516,22 @@ public sealed class SettingsViewModel : ObservableObject
 
         var result = StartupService.Enable();
         return (result.ok, result.message);
+    }
+
+    /// <summary>后台探测自启真实状态并回填开关与说明；直接写字段，不触发写入命令。</summary>
+    private async Task LoadStartupAsync()
+    {
+        try
+        {
+            var mode = await Task.Run(() => StartupService.Query()).ConfigureAwait(true);
+            _startWithWindows = mode != StartupMode.Disabled;
+            StartupStatusText = StartupService.Describe(mode);
+            OnPropertyChanged(nameof(StartWithWindows));
+        }
+        catch
+        {
+            StartupStatusText = "开机自启状态探测失败";
+        }
     }
 
     public string StartupStatusText
