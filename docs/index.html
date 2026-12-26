@@ -343,21 +343,21 @@
 /* ===== 仓库配置：把下面两项改成你的 GitHub 用户名与仓库名 ===== */
 const REPO = { owner: "skt1-zed", repo: "DellG15Console" };
 
-/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.7.3 一致 ===== */
+/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.7.4 一致 ===== */
 const FALLBACK = {
   current: {
-    version: "3.7.3",
+    version: "3.7.4",
     date: "2026-12-26",
-    title: "录屏成片兼容与后台占用优化",
+    title: "录屏选项标签排版优化",
     machine: "Dell G 系列",
     stack: "WPF · .NET 10 · 便携整包 · Windows x64",
     notes: [
-      "录屏成片每秒一个关键帧、moov 前置，改善部分播放器二次起播与首帧加载；编码器选项按类型分流，AV1 走专用选项通道。",
-      "帧缓冲复用、采集节拍收紧、冷启动预热提前；后台采样与挂机资源复核收紧，机型识别匹配字段扩充，显示归类更准确。"
+      "录屏页分辨率与画面比例选项标签去掉多余括号，文字两行居中，排版更整洁。",
+      "其余功能与后台占用口径保持不变。"
     ],
     exe:    { name: "", url: "", size: 0, sha256: "" },
-    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.3/DellG15Console-win-x64.zip", size: 150492514, sha256: "32f987c6bfeff94848459da08c6f35c23b240118ad24b42d5bc9dbec898d1d46" },
-    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.3/update-manifest.json" }
+    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.4/DellG15Console-win-x64.zip", size: 150492498, sha256: "c91db5f17afad89a4285f20eef9a910860381aff7052097c6e3c986a734d6286" },
+    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.4/update-manifest.json" }
   }
 };
 
