@@ -105,7 +105,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Thermal = new BiosControlViewModel(
             _bios,
             "性能模式",
-            "通过 AWCC 的 ACPI-WMI 通道直接命令 EC 换档，风扇曲线与功耗墙立即变化",
+            "通过 AWCC 的 ACPI-WMI 通道直接命令 EC 换档，风扇曲线与性能限制立即变化",
             "四档都走 EC 直通，切换后风扇转速在几秒内就能听出变化；只写 BIOS 属性只是存值、要重启才生效，所以本程序不再用那条路。接电源时才有意义，用电池时会明显掉续航。",
             new[] { "ThermalManagement", "ThermalMode", "ThermalModeType" },
             new (string, string, string)[]
@@ -113,7 +113,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 ("Quiet", "静音", "风扇最低转速，功耗限制最严"),
                 ("Optimized", "均衡", "出厂默认，性能与噪音平衡"),
                 ("Cool", "冷却", "风扇提前提速，温度优先"),
-                ("UltraPerformance", "G 模式", "解除功耗墙 + 风扇全速曲线")
+                ("UltraPerformance", "G 模式", "解除性能限制 + 风扇全速曲线")
             },
             liveApply: value =>
             {
@@ -1125,7 +1125,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         sb.AppendLine("[通道可行性探测]");
         sb.AppendLine("  AWCC 方法：仅 Thermal_Information（温度/转速/占空比读取）与 Thermal_Control（四档换档）");
         sb.AppendLine("  自定义风扇曲线 / 占空比直写：未发现对应写入接口");
-        sb.AppendLine("  功耗墙 / TDP 档位：未发现对应写入接口");
         sb.AppendLine("  EC 寄存器直写：未开放访问通道");
 
         sb.AppendLine();
