@@ -344,7 +344,7 @@ public sealed class SensorHub : ObservableObject
             _gpuHotLogged = _gpuWarnLogged = false;
         }
 
-        // 降频迹象：占用高但频率被压到很低（缺厂商功耗墙阈值，仅作保守迹象提示，不判定为硬撞墙）。
+        // 降频迹象：占用高但频率被压到很低（缺厂商性能/功耗阈值，仅作保守迹象提示，不判定为硬降频）。
         if (IsUsable(snapshot.CpuLoadPct) && snapshot.CpuLoadPct >= 80 &&
             IsUsable(snapshot.CpuClockGhz) && snapshot.CpuClockGhz < 1.0)
         {
