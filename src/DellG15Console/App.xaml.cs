@@ -82,6 +82,13 @@ public partial class App : Application
             RecordError("Task", args.Exception);
             args.SetObserved();
         };
+
+        // 不用 StartupUri：提权壳进程、重复实例都要在上面的检查里 Shutdown，绝不能让框架
+        // 抢先按 StartupUri 实例化主窗口，白跑一整套 VM/WMI/传感器/诊断初始化。只有通过全部
+        // 检查的正主进程在这里显式建窗口并显示。
+        var mainWindow = new MainWindow();
+        MainWindow = mainWindow;
+        mainWindow.Show();
     }
 
     private static bool IsElevated()
