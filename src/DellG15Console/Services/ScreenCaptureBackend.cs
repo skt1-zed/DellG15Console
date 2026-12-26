@@ -254,7 +254,7 @@ public sealed class ScreenCaptureBackend : IScreenCaptureBackend
                 EmptyFrames++;
             }
 
-            Thread.Sleep(5);
+            Thread.Sleep(2);
         }
     }
 
