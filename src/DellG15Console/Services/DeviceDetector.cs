@@ -53,11 +53,17 @@ public static class DeviceDetector
 
         var chassis = ReadChassis();
 
-        // 机型串跨三个字段：Model（常见）、ProductName（SMBIOS 产品名）、SystemFamily（产品线）。
-        // 任一位置出现 G 系列代号都算命中，避免只写在 Family 上时漏掉。
-        var raw = string.Join(" ", new[] { model, product, family }.Where(s => !string.IsNullOrWhiteSpace(s))).Trim();
+        // 机型串跨多个字段：Model（常见）、ProductName（SMBIOS 产品名）、SystemFamily（产品线）、
+        // SKU、产品版本号、主板型号。任一位置出现 G 系列代号或四位机型代码都纳入匹配，
+        // 避免只写在 SKU / 主板上时漏掉。
+        var raw = string.Join(" ", new[] { model, product, family, sku, productVersion, board }
+            .Where(s => !string.IsNullOrWhiteSpace(s))).Trim();
         var isDell = manufacturer.Contains("Dell", StringComparison.OrdinalIgnoreCase);
-        var displaySeries = NormalizeSeries(raw);
+        var hasGSeries = GSeriesRegex.IsMatch(raw);
+        // 命中 G 代号才归一化成系列名；未命中时展示优先取简短机型字段，不把主板/SKU 长串塞进 DisplaySeries。
+        var displaySeries = hasGSeries ? NormalizeSeries(raw) : FirstNonEmpty(model, product, family);
+        var modelNumber = ExtractModelNumber(displaySeries);
+        if (string.IsNullOrEmpty(modelNumber)) modelNumber = ExtractModelNumber(raw);
 
         return new DeviceProfile
         {
@@ -72,9 +78,17 @@ public static class DeviceDetector
             Board = board,
             Chassis = chassis,
             DisplaySeries = displaySeries,
-            ModelNumber = ExtractModelNumber(displaySeries),
+            ModelNumber = modelNumber,
             IsDellGSeries = isDell && DellGFamilyRegex.IsMatch(raw)
         };
+    }
+
+    /// <summary>从若干候选里取第一个非空字符串，用于无 G 代号时挑简短机型名。</summary>
+    private static string FirstNonEmpty(params string[] candidates)
+    {
+        foreach (var c in candidates)
+            if (!string.IsNullOrWhiteSpace(c)) return c.Trim();
+        return "";
     }
 
     /// <summary>把 "Dell G15 5520" / "G5 5505" 之类归一化成 "G15 5520"。</summary>
