@@ -16,6 +16,9 @@ internal sealed class FrameScaler
 {
     private readonly int _outW;
     private readonly int _outH;
+    // 输出缓冲复用：画幅固定，缩放帧逐帧填回同一数组，避免每帧 new 整块 BGRA 缓冲。
+    // 调用方在 PushFrame 内 Marshal.Copy 走后即不再持有本缓冲，串行缩放可安全复用。
+    private byte[]? _dst;
 
     public FrameScaler(int outW, int outH)
     {
@@ -66,7 +69,9 @@ internal sealed class FrameScaler
         var dstLock = dstBmp.LockBits(new Rectangle(0, 0, _outW, _outH), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
         try
         {
-            var dst = new byte[_outW * _outH * 4];
+            var dstSize = _outW * _outH * 4;
+            _dst ??= new byte[dstSize];
+            var dst = _dst;
             int row = _outW * 4;
             for (int y = 0; y < _outH; y++)
                 Marshal.Copy(IntPtr.Add(dstLock.Scan0, y * dstLock.Stride), dst, y * row, row);
