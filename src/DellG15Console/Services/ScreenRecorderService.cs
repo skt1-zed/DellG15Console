@@ -696,7 +696,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     {
         var list = new List<RecorderOption>
         {
-            new("source", $"原始（{w}×{h}）", "按屏幕/框选当前分辨率录制，最清晰。", width: w, height: h,
+            new("source", $"原始 {w}×{h}", "按屏幕/框选当前分辨率录制，最清晰。", width: w, height: h,
                 select: opt => Select(Resolutions, opt))
         };
 
@@ -715,7 +715,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         var (aw, ah) = Reduce(w, h);
         var list = new List<RecorderOption>
         {
-            new("source", $"原始（{aw}:{ah}）", "按屏幕/框选当前比例录制，不强制画幅。",
+            new("source", $"原始 {aw}:{ah}", "按屏幕/框选当前比例录制，不强制画幅。",
                 arWidth: aw, arHeight: ah,
                 select: opt => Select(AspectRatios, opt))
         };
