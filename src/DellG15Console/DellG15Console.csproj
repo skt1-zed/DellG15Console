@@ -14,9 +14,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>3.7.2</Version>
-    <FileVersion>3.7.2.0</FileVersion>
-    <AssemblyVersion>3.7.2.0</AssemblyVersion>
+    <Version>3.7.3</Version>
+    <FileVersion>3.7.3.0</FileVersion>
+    <AssemblyVersion>3.7.3.0</AssemblyVersion>
     <!-- 散文件自包含（非单文件）：libobs 核心 effect 按 exe 两级相对路径解析，便携层级需要独立 exe/运行库目录 -->
     <PublishSingleFile>false</PublishSingleFile>
     <SelfContained>true</SelfContained>
