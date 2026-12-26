@@ -200,17 +200,13 @@ public sealed class ObsRecorderService : IDisposable
 
         // 兼容性兜底：强制每秒一个关键帧（GOP≈1s），避免成片关键帧稀疏、从头解码缺参考帧，
         // 导致部分播放器（Win11 自带播放器）重建解码器时画面停滞、音频继续（拖动进度条正常）。
-        // keyint_sec 为 ffmpeg 通用编码器与原生 x264 共同识别的键；自由选项串按 option=value、空格分隔。
+        // keyint_sec 为 ffmpeg 通用编码器与原生 x264 共同识别的键；自由选项串按编码器类型分流。
         ObsNative.obs_data_set_int(_vencSettings, "keyint_sec", 1);
         var gopFrames = fps < 1 ? 30 : (int)fps;
-        // ffmpeg 通用编码器（ffmpeg_nvenc / ffmpeg_hevc_nvenc / ffmpeg_svt_av1）：g=GOP 帧数兜底。
-        // bf=0 尝试关 B 帧；实测 ffmpeg_nvenc 路径不采纳该选项（B 帧仍为默认 2），被忽略不影响编码，保留供其他编码器生效。
-        ObsNative.obs_data_set_string(_vencSettings, "ffmpeg_opts", $"g={gopFrames} bf=0");
-        // 原生 x264 回退路径：bframes=0。
-        ObsNative.obs_data_set_string(_vencSettings, "x264opts", "bframes=0");
         var encoderIds = videoEncoderId.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         foreach (var id in encoderIds)
         {
+            ApplyEncoderOptions(id, gopFrames);
             _venc = ObsNative.obs_video_encoder_create(id, "gconsole-v", _vencSettings, IntPtr.Zero);
             if (_venc != IntPtr.Zero)
             {
@@ -231,6 +227,27 @@ public sealed class ObsRecorderService : IDisposable
         ObsNative.obs_encoder_set_audio(_aenc, ObsNative.obs_get_audio());
 
         return true;
+    }
+
+    /// <summary>按编码器类型填充对应的自由选项串。三个选项键相互独立，逐候选只填自己那组，互不污染。</summary>
+    private void ApplyEncoderOptions(string id, int gopFrames)
+    {
+        if (id.IndexOf("svt_av1", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            // SVT-AV1 私有选项走 svtav1_opts；ffmpeg_opts 对其不生效。
+            ObsNative.obs_data_set_string(_vencSettings, "svtav1_opts", $"g={gopFrames}");
+        }
+        else if (id.IndexOf("x264", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            // 原生 x264 回退路径：关 B 帧。
+            ObsNative.obs_data_set_string(_vencSettings, "x264opts", "bframes=0");
+        }
+        else
+        {
+            // ffmpeg 通用硬编/软编（nvenc / hevc_nvenc / aom_av1）：GOP 帧数兜底；
+            // bf=0、b_ref_mode=0 尝试关 B 帧。部分 NVENC 私有选项 wrapper 可能不透传，被忽略不影响编码。
+            ObsNative.obs_data_set_string(_vencSettings, "ffmpeg_opts", $"g={gopFrames} bf=0 b_ref_mode=0");
+        }
     }
 
     private void LoadRecordPlugins(string pluginBin, string pluginData)
