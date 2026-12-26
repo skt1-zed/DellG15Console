@@ -78,6 +78,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         IsAdministrator = CheckAdministrator();
 
+        // 尽早在后台拉起 LHM 硬件层建树 + 首轮枚举，与下面的 BIOS/机型/内存/电池同步读取并行，
+        // 缩短概览首拍传感器读数等待（WarmUp 内部幂等，重复调用不会重复开层）。
+        _monitor.WarmUp();
+
         _bios.Refresh();
         Device = DeviceDetector.Detect();
         _memory = MemoryInfoProvider.Read();
@@ -349,7 +353,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RefreshTraySummary();
 
         BuildDiagnostics();
-        _monitor.WarmUp();
         StartSampling();
 
         // 录制开始弹出悬浮小窗，结束后自动关闭；主窗口收进托盘后悬浮窗仍置顶可见。
