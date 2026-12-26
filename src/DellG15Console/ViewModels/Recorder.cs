@@ -37,6 +37,7 @@ public sealed class RecorderViewModel : ObservableObject, IDisposable
     {
         if (_active) return;
         _active = true;
+        Recorder.EnsureBuilt();
 
         try
         {
