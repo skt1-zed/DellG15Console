@@ -1,4 +1,4 @@
-# GConsole v3.7.5
+# GConsole v3.7.6
 
 [![最新版本](https://img.shields.io/github/v/release/skt1-zed/DellG15Console?label=最新版本&color=3B9EFF)](https://github.com/skt1-zed/DellG15Console/releases/latest)
 [![发布站点](https://img.shields.io/badge/发布站点-在线-3B9EFF)](https://skt1-zed.github.io/DellG15Console/)
@@ -9,7 +9,7 @@
 
 ## 核心特性
 
-- ⚡ **极速轻量**：原生 WPF + .NET 10 散文件便携整包，解压即用；空载约 0.2% CPU、内存约 185 MB，单进程无常驻子代理；窗口最小化 / 收托盘后自动拉长采样间隔，录屏预览与音频回路按需启停，后台占用进一步压低。
+- ⚡ **极速轻量**：原生 WPF + .NET 10 散文件便携整包，解压即用；空载约 0.2% CPU、内存约 185 MB，单进程无常驻子代理；探测与枚举后台并行、分页按需装配，第二次起冷启动约 1.4 秒；窗口最小化 / 收托盘后自动拉长采样间隔，录屏预览与音频回路按需启停，后台占用进一步压低。
 - 📊 **实时监测**：CPU / GPU 温度、功耗、占用率、频率、风扇转速与内存详情，1 秒级采样刷新。
 - 🌀 **散热直控**：EC 直通切换风扇曲线（静音 / 均衡 / 冷却 / G 模式），写完回读固件交叉校验，界面标注「立即生效 / 重启后生效」。
 - 🎮 **显卡与核心**：混合输出 / 独显直连切换，可用核心数、Speed Shift 可调。
