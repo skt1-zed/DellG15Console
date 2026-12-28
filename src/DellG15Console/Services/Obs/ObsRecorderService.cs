@@ -17,9 +17,9 @@ namespace DellG15Console.Services;
 public sealed class ObsRecorderService : IDisposable
 {
     // 随包白名单录制插件（纯后端无前端框架，浏览器/UI/采集类插件不加载）。
+    // 软编插件 obs-x264.dll 已移除：编码链只走硬件编码器，不加载 x264 软编后端。
     private static readonly string[] RecordPlugins =
     {
-        "obs-x264.dll",
         "obs-ffmpeg.dll",
         "obs-outputs.dll",
         "coreaudio-encoder.dll",
@@ -84,7 +84,7 @@ public sealed class ObsRecorderService : IDisposable
     /// <param name="fps">帧率。</param>
     /// <param name="width">输出宽。</param>
     /// <param name="height">输出高。</param>
-    /// <param name="videoEncoderId">视频编码器 id（逗号分隔候选：obs_x264 / ffmpeg_nvenc / ffmpeg_hevc_nvenc / ffmpeg_svt_av1）。</param>
+    /// <param name="videoEncoderId">视频编码器 id（逗号分隔候选，均为硬件编码器：ffmpeg_nvenc / ffmpeg_hevc_nvenc / ffmpeg_av1_nvenc）。</param>
     /// <param name="videoBitrateKbps">视频码率 kbps；<=0 时由编码器取默认。</param>
     /// <param name="audioKbps">音频码率 kbps。</param>
     /// <param name="includeSystem">是否采集桌面系统声（原生 WASAPI 输出环回）。</param>
@@ -126,7 +126,7 @@ public sealed class ObsRecorderService : IDisposable
         string[] selfCheck =
         {
             "avcodec-59.dll", "avformat-59.dll", "avutil-57.dll", "swscale-6.dll",
-            "swresample-4.dll", "avfilter-8.dll", "libx264-164.dll", "w32-pthreads.dll",
+            "swresample-4.dll", "avfilter-8.dll", "w32-pthreads.dll",
             "libcurl.dll", "libmbedcrypto.dll", "libmbedtls.dll", "Qt6Core.dll", "Qt6Gui.dll",
         };
         foreach (var dep in selfCheck)
@@ -193,14 +193,14 @@ public sealed class ObsRecorderService : IDisposable
         if (!BuildScene(includeSystem, includeMic, systemVol, micVol)) { error = "原生 WASAPI 音频源/场景组合失败"; return false; }
         LogWriter.Append("audio-debug.log", $"[{DateTime.Now:HH:mm:ss}] 打点 BuildScene {swInit.ElapsedMilliseconds}ms\n");
 
-        // 视频编码器：videoEncoderId 为逗号分隔候选（硬编优先、软编兜底），逐个 create，首个可用即生效。
+        // 视频编码器：videoEncoderId 为逗号分隔硬件编码器候选，逐个 create，首个可用即生效；无软编兜底。
         _vencSettings = ObsNative.obs_data_create();
         if (videoBitrateKbps > 0)
             ObsNative.obs_data_set_int(_vencSettings, "bitrate", videoBitrateKbps);
 
         // 兼容性兜底：强制每秒一个关键帧（GOP≈1s），避免成片关键帧稀疏、从头解码缺参考帧，
         // 导致部分播放器（Win11 自带播放器）重建解码器时画面停滞、音频继续（拖动进度条正常）。
-        // keyint_sec 为 ffmpeg 通用编码器与原生 x264 共同识别的键；自由选项串按编码器类型分流。
+        // keyint_sec 为 ffmpeg 通用硬编识别的键；自由选项串按编码器类型分流。
         ObsNative.obs_data_set_int(_vencSettings, "keyint_sec", 1);
         var gopFrames = fps < 1 ? 30 : (int)fps;
         var encoderIds = videoEncoderId.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -229,25 +229,12 @@ public sealed class ObsRecorderService : IDisposable
         return true;
     }
 
-    /// <summary>按编码器类型填充对应的自由选项串。三个选项键相互独立，逐候选只填自己那组，互不污染。</summary>
+    /// <summary>按编码器类型填充对应的自由选项串。编码链只走 ffmpeg 通用硬件编码器，统一用 ffmpeg_opts。</summary>
     private void ApplyEncoderOptions(string id, int gopFrames)
     {
-        if (id.IndexOf("svt_av1", StringComparison.OrdinalIgnoreCase) >= 0)
-        {
-            // SVT-AV1 私有选项走 svtav1_opts；ffmpeg_opts 对其不生效。
-            ObsNative.obs_data_set_string(_vencSettings, "svtav1_opts", $"g={gopFrames}");
-        }
-        else if (id.IndexOf("x264", StringComparison.OrdinalIgnoreCase) >= 0)
-        {
-            // 原生 x264 回退路径：关 B 帧。
-            ObsNative.obs_data_set_string(_vencSettings, "x264opts", "bframes=0");
-        }
-        else
-        {
-            // ffmpeg 通用硬编/软编（nvenc / hevc_nvenc / aom_av1）：GOP 帧数兜底；
-            // bf=0、b_ref_mode=0 尝试关 B 帧。部分 NVENC 私有选项 wrapper 可能不透传，被忽略不影响编码。
-            ObsNative.obs_data_set_string(_vencSettings, "ffmpeg_opts", $"g={gopFrames} bf=0 b_ref_mode=0");
-        }
+        // ffmpeg 通用硬编（nvenc / hevc_nvenc / av1_nvenc）：GOP 帧数兜底；
+        // bf=0、b_ref_mode=0 尝试关 B 帧。部分 NVENC 私有选项 wrapper 可能不透传，被忽略不影响编码。
+        ObsNative.obs_data_set_string(_vencSettings, "ffmpeg_opts", $"g={gopFrames} bf=0 b_ref_mode=0");
     }
 
     private void LoadRecordPlugins(string pluginBin, string pluginData)
