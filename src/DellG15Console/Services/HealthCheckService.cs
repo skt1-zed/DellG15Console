@@ -126,7 +126,7 @@ public static class HealthCheckService
         // 11. 编码候选
         report.Items.Add(s.CodecCount > 0
             ? new HealthCheckItem { Name = "编码候选", Status = HealthStatus.Pass, Detail = $"可用编码方案 {s.CodecCount} 种" }
-            : new HealthCheckItem { Name = "编码候选", Status = HealthStatus.Warn, Detail = "无可用编码方案，录屏可能回退到软编或失败" });
+            : new HealthCheckItem { Name = "编码候选", Status = HealthStatus.Warn, Detail = "无可用硬件编码器（NVENC/AMF/QSV），录屏将不可用" });
 
         // 12. 录屏依赖文件
         var (depOk, depDetail, missing) = ProbeRecorderDependencies();
