@@ -27,7 +27,7 @@ internal static class RecChildHost
         int capW = Math.Clamp(ArgInt(args, 8, 1920), 320, 7680);
         int capH = Math.Clamp(ArgInt(args, 9, 1080), 240, 4320);
         string stopEventName = Arg(args, 10, "");
-        string encoder = Arg(args, 11, "obs_x264");
+        string encoder = Arg(args, 11, "ffmpeg_nvenc");
         int regionX = Math.Clamp(ArgInt(args, 12, 0), 0, 7680);
         int regionY = Math.Clamp(ArgInt(args, 13, 0), 0, 4320);
         bool regionMode = ArgBool(args, 14, false);
