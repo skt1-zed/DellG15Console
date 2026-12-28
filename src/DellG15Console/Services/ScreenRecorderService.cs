@@ -1253,7 +1253,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
         try { capture.Dispose(); } catch { }
         try { mixer?.Dispose(); } catch { }
         CleanupTemp();
-        StatusText = "编码器启动失败：" + (lastError ?? "本机当前无可用于所选格式的编码通道。");
+        StatusText = "硬件编码器启动失败：" + (lastError ?? "本机未检测到可用硬件编码器（NVENC/AMF/MF），已不使用软件编码。");
         StatusKind = "error";
         return false;
     }
@@ -1369,15 +1369,19 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 按所选格式映射 libobs 视频编码器 id，逗号分隔为候选回退顺序（硬编优先，软编兜底）。
-    /// 候选串交给 <see cref="ObsRecorderService.Initialize"/> 逐个 create，首个可用即生效。
+    /// 按所选格式映射 libobs 视频编码器 id，逗号分隔为候选回退顺序，交给
+    /// <see cref="ObsRecorderService.Initialize"/> 逐个 create，首个可用即生效。
+    /// 仅保留硬件编码器（NVENC/AMF/QSV），已移除全部软件编码（x264 / SVT-AV1 / AOM-AV1）；
+    /// 无可用硬编设备时录制直接失败并提示，不回落软编。
+    /// 随附 obs-ffmpeg 插件只注册了 h264/hevc 的 NVENC id，未注册 AV1 NVENC；
+    /// AV1 在 obs 层留空，由外部 ffmpeg 管线的 av1_nvenc/av1_amf 硬编承接。
     /// </summary>
     private string ResolveObsVideoEncoder() => SelectedCodec.Key switch
     {
-        "h264" => "ffmpeg_nvenc,obs_x264",
-        "hevc" => "ffmpeg_hevc_nvenc,obs_x264",
-        "av1" => "ffmpeg_svt_av1,ffmpeg_aom_av1,obs_x264",
-        _ => "obs_x264",
+        "h264" => "ffmpeg_nvenc",
+        "hevc" => "ffmpeg_hevc_nvenc",
+        "av1" => "",
+        _ => "ffmpeg_nvenc",
     };
 
     /// <summary>定位 libobs bundle 根目录；兼容开发平铺（tools\obs）与便携两级层级（exe 在 bin\64bit）。</summary>
@@ -1568,7 +1572,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
         StopAudioCaptures();
         CleanupTemp();
-        StatusText = "编码器启动失败：" + (lastError ?? "本机当前无可用于所选格式的编码通道。");
+        StatusText = "硬件编码器启动失败：" + (lastError ?? "本机未检测到可用硬件编码器（NVENC/AMF/MF），已不使用软件编码。");
         StatusKind = "error";
     }
 
@@ -1869,7 +1873,7 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
             }
 
             // preset 是编码器（输出）选项，必须紧跟编码器、置于输出文件之前；
-            // 若插到 -i 之前会被 ffmpeg 当成输入解码选项而报错退出，导致硬编被误判不可用、一路回退到软件编码。
+            // 若插到 -i 之前会被 ffmpeg 当成输入解码选项而报错退出，导致硬编被误判不可用。
             var encArgs = new List<string>
             {
                 "-c:v", encoder,
@@ -2364,9 +2368,9 @@ public sealed class ScreenRecorderService : ObservableObject, IDisposable
 
     private static string EncoderDisplayName(string encoder) => encoder switch
     {
-        "h264_nvenc" or "h264_amf" or "h264_mf" or "obs_x264" or "ffmpeg_nvenc" => "H.264",
+        "h264_nvenc" or "h264_amf" or "h264_mf" or "ffmpeg_nvenc" => "H.264",
         "hevc_nvenc" or "hevc_amf" or "hevc_mf" or "ffmpeg_hevc_nvenc" => "H.265",
-        "av1_nvenc" or "av1_amf" or "ffmpeg_svt_av1" or "ffmpeg_aom_av1" => "AV1",
+        "av1_nvenc" or "av1_amf" or "ffmpeg_av1_nvenc" => "AV1",
         _ => encoder
     };
 
