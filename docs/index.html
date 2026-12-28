@@ -230,7 +230,7 @@
         <span class="feat-emoji">🎥</span>
         <div class="feat-body">
           <h4>内置录屏</h4>
-          <p>全屏与区域框选采集，输出 MP4；系统声与麦克风可分别选择采集设备并记忆，画面比例可选原始 / 16:9 / 16:10 / 4:3 / 1:1 / 9:16，编码可选 H.264 / H.265 / AV1，分辨率、比例与帧率按本机显示器和显卡能力自适应；首帧预热即出画面、成片无开头黑帧，悬浮停止窗一键结束录制，成片默认保存到此电脑\视频\GConsole，目录可自定义。</p>
+          <p>全屏与区域框选采集，输出 MP4；系统声与麦克风可分别选择采集设备并记忆，画面比例可选原始 / 16:9 / 16:10 / 4:3 / 1:1 / 9:16，编码只走硬件编码器（NVENC / AMF / MF），可选 H.264 / H.265 / AV1，不使用软件编码；分辨率、比例与帧率按本机显示器和显卡能力自适应；首帧预热即出画面、成片无开头黑帧，悬浮停止窗一键结束录制，成片默认保存到此电脑\视频\GConsole，目录可自定义。</p>
         </div>
       </div>
     </div>
@@ -343,21 +343,21 @@
 /* ===== 仓库配置：把下面两项改成你的 GitHub 用户名与仓库名 ===== */
 const REPO = { owner: "skt1-zed", repo: "DellG15Console" };
 
-/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.7.6 一致 ===== */
+/* ===== 兜底数据：API 不可用或仓库尚未发布时展示，与 v3.7.7 一致 ===== */
 const FALLBACK = {
   current: {
-    version: "3.7.6",
-    date: "2026-12-26",
-    title: "主窗口冷启动提速",
+    version: "3.7.7",
+    date: "2026-12-28",
+    title: "录屏编码链移除全部软编",
     machine: "Dell G 系列",
     stack: "WPF · .NET 10 · 便携整包 · Windows x64",
     notes: [
-      "提权壳进程不再重复构造主窗口，BIOS 属性、电池与清单内存探测后台并行。",
-      "录屏枚举与分页模型按需装配，诊断信息按需生成；第二次起上屏约 1.4 到 1.6 秒。"
+      "录屏编码只走硬件编码器（NVENC / AMF / MF），H.264 / HEVC 优先 NVENC，跨厂商由外部 ffmpeg 硬编承接。",
+      "本机未检测到可用硬件编码器时明确提示，不再回退软编；同步清理 x264、SVT-AV1、AOM 等软编插件与运行库。"
     ],
     exe:    { name: "", url: "", size: 0, sha256: "" },
-    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.6/DellG15Console-win-x64.zip", size: 150494470, sha256: "a0b0de5aa855f147fa53541d5c67cec5a6f677a2bf35c8fbee6f9a8d8be79759" },
-    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.6/update-manifest.json" }
+    zip:    { name: "DellG15Console-win-x64.zip", url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.7/DellG15Console-win-x64.zip", size: 149406027, sha256: "2643e8a5ee8a391e12bbc883970ecf4bebb8c458c6eda7422fcd7020154c0a58" },
+    manifest:{ name: "update-manifest.json",      url: "https://github.com/skt1-zed/DellG15Console/releases/download/v3.7.7/update-manifest.json" }
   }
 };
 
